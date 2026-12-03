@@ -1,0 +1,41 @@
+name: Auto Purge jsDelivr CDN
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**.js'
+      - '**.css'
+      - '**.json'
+  workflow_dispatch:
+
+jobs:
+  purge-cdn:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Purge cache jsDelivr
+        run: |
+          REPO="${{ github.repository }}"
+          BRANCH="main"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FILES=$(find . -maxdepth 3 -type f \( -name "*.js" -o -name "*.css" -o -name "*.json" \) | sed 's|^\./||')
+          else
+            FILES=$(git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -E '\.(js|css|json)$' || true)
+            [ -z "$FILES" ] && FILES=$(find . -maxdepth 3 -type f \( -name "*.js" -o -name "*.css" -o -name "*.json" \) | sed 's|^\./||')
+          fi
+
+          while IFS= read -r FILE; do
+            [ -z "$FILE" ] && continue
+            [ -f "$FILE" ] || continue
+            URL="https://purge.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
+            echo "Purging: $URL"
+            curl -sS -w "\nHTTP Status: %{http_code}\n\n" "$URL"
+          done <<< "$FILES"
+          
