@@ -1,139 +1,166 @@
 window.HOOK_DB = {
-  frameworks: [
-    {
-      id: "kontradiksi",
-      label: "1. Kontradiksi (Pattern Interrupt)",
-      intonation: "Tekankan kata pertama dengan nada tegas, jeda 0,3 detik sebelum kalimat inti.",
-      tpl: {
-        santai: [
-          "Stop percaya mitos soal {t}! Jujur, selama ini banyak banget yang kebalik cara mikirnya.",
-          "Maaf ya, tapi cara kebanyakan orang soal {t} justru bikin hasilnya makin ampas.",
-          "Ternyata makin kamu paksain soal {t}, makin susah berhasilnya. Ini alasannya."
-        ],
-        tegas: [
-          "Semua yang kamu dengar soal {t} itu salah besar. Ini fakta aslinya yang jarang dibahas.",
-          "Lupakan teori lama tentang {t}. Kalau masih pakai cara itu, kamu cuma buang waktu.",
-          "Masalah utama {t} bukan di modalnya, tapi di satu hal yang selama ini kamu abaikan."
-        ],
-        misterius: [
-          "Aneh gak sih, makin banyak yang bahas {t}, tapi kok malah makin banyak yang gagal?",
-          "Ada satu kebenaran soal {t} yang terdengar gak masuk akal, tapi justru itu yang berhasil.",
-          "Jangan langsung percaya saran umum soal {t} sebelum kamu lihat bukti yang satu ini."
-        ]
-      }
-    },
-    {
-      id: "rahasia",
-      label: "2. Rahasia (Curiosity Gap)",
-      intonation: "Turunkan volume sedikit di awal seolah membocorkan rahasia, lalu naikkan energi di akhir.",
-      tpl: {
-        santai: [
-          "Sstt, jarang ada yang mau spill trik {t} ini, padahal efeknya gila banget kalau dicoba.",
-          "Baru sadar ternyata ada jalan pintas soal {t} yang selama ini disembunyiin orang pro.",
-          "Simpan video ini dulu—rahasia soal {t} ini belum banyak yang tahu."
-        ],
-        tegas: [
-          "Ada satu rahasia di balik {t} yang sengaja gak dibocorin kompetitor. Catat baik-baik.",
-          "Ini trik paling underrated soal {t} yang bisa langsung naikin hasil kamu hari ini.",
-          "Orang yang jago di {t} selalu pakai satu pola tersembunyi ini. Begini caranya."
-        ],
-        misterius: [
-          "Pernah kepikiran gak, kenapa orang tertentu gampang banget soal {t}? Ternyata ini kuncinya.",
-          "Di balik {t} yang kelihatan simpel, ada satu detail kecil yang bikin bedanya jauh banget.",
-          "Andai aku tahu rahasia soal {t} ini dari dulu, pasti gak bakal buang banyak tenaga."
-        ]
-      }
-    },
-    {
-      id: "kesalahan",
-      label: "3. Kesalahan Umum (Loss Aversion)",
-      intonation: "Tempo agak cepat dengan nada mengingatkan agar memicu urgensi dan rasa penasaran.",
-      tpl: {
-        santai: [
-          "Pantesan hasil {t} kamu gitu-gitu aja... cek deh, jangan-jangan masih lakuin kesalahan ini!",
-          "Waduh, berhenti sekarang juga kalau kamu masih ngelakuin kesalahan fatal soal {t} ini.",
-          "Banyak yang gak sadar, satu kebiasaan sepele di {t} ini pelan-pelan bikin rugi sendiri."
-        ],
-        tegas: [
-          "90 persen pemula di {t} jatuh di lubang yang sama. Hentikan kebiasaan ini sekarang.",
-          "Jangan lanjutkan {t} sebelum kamu perbaiki kesalahan paling fatal yang satu ini.",
-          "Inilah alasan kenapa usaha kamu di {t} selalu mentok di tempat yang sama."
-        ],
-        misterius: [
-          "Satu kesalahan kecil soal {t} ini kelihatannya sepele, tapi diam-diam bikin semuanya gagal.",
-          "Coba jujur, kamu masih sering salah langkah di bagian {t} ini gak? Cek tanda-tandanya.",
-          "Hati-hati, tanpa sadar banyak orang merusak hasil {t} mereka sendiri cuma gara-gara ini."
-        ]
-      }
-    },
-    {
-      id: "hasil",
-      label: "4. Bukti & Hasil Cepat (Specificity)",
-      intonation: "Ucapkan angka atau durasi secara mantap dan jelas untuk membangun kepercayaan cepat.",
-      tpl: {
-        santai: [
-          "Cuma butuh 30 detik buat ubah cara kamu soal {t}, dan hasilnya bakal langsung kerasa.",
-          "Gak perlu ribet, cukup ubah satu langkah kecil di {t} ini biar hasilnya langsung beda.",
-          "Aku udah tes sendiri trik {t} ini, dan serius—hasilnya jauh di luar ekspektasi."
-        ],
-        tegas: [
-          "Ini langkah paling singkat dan terbukti buat dapetin hasil maksimal dari {t} tanpa drama.",
-          "Dalam kurang dari satu menit, kamu bakal paham rumus praktis {t} yang langsung bisa dipakai.",
-          "Bukan teori doang. Begini cara paling realistis buat beresin masalah {t} dari nol."
-        ],
-        misterius: [
-          "Awalnya aku juga ragu, tapi pas ubah satu detail kecil soal {t}, bedanya langsung jauh banget.",
-          "Lihat baik-baik apa yang terjadi pada {t} setelah aku terapkan satu perubahan sederhana ini.",
-          "Cuma ganti satu hal di {t}, dan hasilnya langsung bikin orang-orang nanya pakai cara apa."
-        ]
-      }
-    },
-    {
-      id: "callout",
-      label: "5. Call-Out Menohok (Direct Target)",
-      intonation: "Tatap lensa langsung, pakai nada obrolan personal seolah berbicara ke satu penonton.",
-      tpl: {
-        santai: [
-          "Khusus kamu yang lagi pusing mikirin {t}, jangan di-scroll dulu—ini bakal nyelametin waktumu.",
-          "Woi, kamu yang masih bingung soal {t}, sini merapat bentar, ada solusi simpel nih.",
-          "Kalau kamu ngerasa mentok banget urusan {t}, anggap video ini tanda buat ubah strategi."
-        ],
-        tegas: [
-          "Kalau kamu masih sering keteteran urusan {t}, berarti kamu wajib dengar ini sampai habis.",
-          "Lewati video ini kalau kamu udah puas sama hasil {t} kamu sekarang. Kalau belum, simak.",
-          "Buat kamu yang serius mau beresin masalah {t} minggu ini, fokus ke poin ini."
-        ],
-        misterius: [
-          "Jujur aja, kamu sering ngerasa ada yang salah soal {t}, kan? Tenang, kamu gak sendirian.",
-          "Pernah gak sih capek sendiri gara-gara {t}, padahal solusinya ternyata sedekat ini?",
-          "Berhenti scroll 5 detik—apa kamu salah satu yang masih bingung soal {t}?"
-        ]
-      }
-    }
+  powerWords: [
+    "stop","jangan","rahasia","salah","fatal","ternyata","pantesan","terbukti",
+    "gratis","rugi","bocoran","detik","menit","persen","khusus","fakta","jarang",
+    "wajib","gagal","ampuh","simpel","cepat","viral","bocor","peringatan"
   ],
 
-  visuals: {
-    umum: "Tampilkan 3 kata kunci besar di tengah layar detik ke-1 dengan warna kontras.",
-    jualan: "Buka dengan close-up produk atau kondisi masalah sebelum pakai (before-after cepat).",
-    edukasi: "Mulai dengan gestur menunjuk teks poin utama + efek suara whoosh tipis.",
-    gaming: "Mulai 1 detik sebelum momen clutch/gagal tipis, lalu freeze-frame saat hook diucapkan.",
-    cerita: "Rekam eye-contact jarak dekat tanpa intro 'halo guys', langsung masuk kalimat pertama."
+  analyzeTopic(raw, chosenNiche) {
+    const clean = (raw || "").trim().replace(/\s+/g, " ");
+    const parts = clean.split(/[!?.]+/).map(s => s.trim()).filter(Boolean);
+    const main = parts[0] || clean;
+    const low = main.toLowerCase();
+
+    let problem = "hasil belum maksimal";
+    let subject = main;
+    if (/\btapi\b|\bnamun\b|\bpadahal\b/i.test(main)) {
+      const sp = main.split(/\btapi\b|\bnamun\b|\bpadahal\b/i);
+      subject = sp[0].trim();
+      problem = (sp[1] || problem).trim();
+    } else if (/sepi|saingan|panas|lemot|gagal|rugi|rusak|boncos|mentok|susah/i.test(low)) {
+      problem = main;
+    }
+
+    let autoNiche = chosenNiche;
+    if (chosenNiche === "umum") {
+      if (/jualan|dagang|warung|nasi|kuliner|bisnis|produk|pembeli|omzet|saingan|shopee|tiktok shop/i.test(low)) autoNiche = "jualan";
+      else if (/game|rank|hero|mabar|fps|clutch|hok|mlbb|ff/i.test(low)) autoNiche = "gaming";
+      else if (/cara|tips|trik|tutorial|belajar|hp|oli|motor|ikan|akuarium|coding/i.test(low)) autoNiche = "edukasi";
+    }
+
+    const audienceMap = {
+      jualan: "Pemilik usaha, UMKM & kreator jualan",
+      edukasi: "Penonton pencari solusi cepat & praktis",
+      gaming: "Gamer kompetitif & penikmat highlight",
+      cerita: "Audiens umum pencari kisah relatable",
+      umum: "Pengguna TikTok/Reels/Shorts umum"
+    };
+
+    const emotion = /saingan|sepi|rugi|gagal|panas|rusak|salah/i.test(low)
+      ? "Takut Rugi & Ingin Solusi Cepat (Loss Aversion)"
+      : "Penasaran & Ingin Hasil Instan (Curiosity)";
+
+    return {
+      raw: clean,
+      subject: subject.replace(/^(cara|tips|trik)\s+/i, "").trim() || main,
+      problem,
+      niche: autoNiche,
+      audience: audienceMap[autoNiche] || audienceMap.umum,
+      emotion
+    };
   },
 
-  platforms: {
-    tiktok: "Pacing cepat (cut tiap 1,5–2 detik), teks rata tengah-atas aman dari caption.",
-    shorts: "Looping akhir ke awal, subtitle besar dan bersih tanpa menutupi subjek.",
-    shopee: "Tunjukkan barang fisik di 2 detik pertama + sebut manfaat paling terasa."
+  scoreHook(text, rate) {
+    const clean = (text || "").trim();
+    const words = clean.split(/\s+/).filter(Boolean);
+    const sec = +(words.length / (2.55 * (rate || 1.1))).toFixed(1);
+    const low = clean.toLowerCase();
+
+    let score = 62;
+    this.powerWords.forEach(w => { if (low.includes(w)) score += 5; });
+    if (/[?!]/.test(clean)) score += 6;
+    if (/\d+/.test(clean)) score += 6;
+    if (sec >= 2.0 && sec <= 4.3) score += 10;
+    else if (sec > 5.5) score -= 14;
+    score = Math.max(40, Math.min(99, score));
+
+    let cls = "ok", label = `~${sec} dtk • Ideal`;
+    if (sec < 1.8) { cls = "warn"; label = `~${sec} dtk • Singkat`; }
+    else if (sec > 4.3 && sec <= 5.5) { cls = "warn"; label = `~${sec} dtk • Agak panjang`; }
+    else if (sec > 5.5) { cls = "bad"; label = `~${sec} dtk • Pangkas!`; }
+
+    return { score, sec, cls, label };
   },
 
-  normalizeForTTS(str) {
-    return str
+  normalizeTTS(str) {
+    return (str || "")
       .replace(/\bHP\b/g, "hape")
       .replace(/\bFYP\b/gi, "ef wai pi")
-      .replace(/\bPOV\b/gi, "pi o vi")
-      .replace(/\bCTA\b/gi, "si ti ei")
-      .replace(/\bgak\b/gi, "nggak")
-      .replace(/(\d+)%/g, "$1 persen")
-      .replace(/—/g, ", ");
+      .replace(/\bUMKM\b/gi, "u em ka em")
+      .replace(/\bCTA\b/gi, "ce te a")
+      .replace(/\bAI\b/g, "e ai")
+      .replace(/\bCOD\b/gi, "ce o de")
+      .replace(/\bgak\b|\bga\b/gi, "nggak")
+      .replace(/(\d+)\s*%/g, "$1 persen")
+      .replace(/[—–]/g, ", ")
+      .replace(/[#*_`]/g, "");
+  },
+
+  visuals: {
+    jualan: "Tunjukkan kondisi ramai vs sepi atau close-up produk 1 detik pertama + teks kontras di tengah.",
+    edukasi: "Mulai dengan gestur menunjuk teks poin inti + sound effect 'whoosh' tipis.",
+    gaming: "Potong tepat 1 detik sebelum momen krusial, beri freeze-frame saat kalimat pertama keluar.",
+    cerita: "Eye-contact jarak dekat tanpa salam 'halo guys', langsung ucapkan kalimat pertama.",
+    umum: "Tampilkan 3 kata kunci besar berwarna kuning/putih di tengah layar pada detik ke-1."
+  },
+
+  buildLocalPack(info, tone, webFact) {
+    const s = info.subject;
+    const p = info.problem;
+    const vis = this.visuals[info.niche] || this.visuals.umum;
+    const t = tone || "santai";
+
+    const sets = [
+      {
+        label: "1. Kontradiksi (Pattern Interrupt)",
+        intonation: "Tekankan kata pertama dengan nada tegas, jeda 0,3 detik sebelum lanjut.",
+        text: t === "tegas"
+          ? `Stop salahkan pasar soal ${s}! Masalah sebenarnya bukan karena ${p}, tapi strategimu yang belum beda.`
+          : t === "misterius"
+          ? `Aneh gak sih, sama-sama main di ${s} dan menghadapi ${p}, tapi kenapa ada satu yang tetap rame?`
+          : `Stop mikir ${s} bakal kalah cuma gara-gara ${p}! Jujur, justru ini celah paling gampang buat menang.`
+      },
+      {
+        label: "2. Rahasia (Curiosity Gap)",
+        intonation: "Mulai sedikit pelan seperti membocorkan rahasia, naikkan intonasi di kata terakhir.",
+        text: t === "tegas"
+          ? `Ada 1 trik di balik ${s} yang sengaja gak dibocorin pemain lama saat menghadapi ${p}. Catat ini.`
+          : t === "misterius"
+          ? `Di balik ${s} yang kelihatan biasa aja, ada satu detail kecil yang bikin ${p} langsung gak ngefek.`
+          : `Sstt, jarang ada yang mau spill trik ${s} ini—padahal ampuh banget buat ngakalin ${p}!`
+      },
+      {
+        label: "3. Kesalahan Fatal (Loss Aversion)",
+        intonation: "Tempo agak cepat dengan nada mengingatkan agar penonton berhenti scroll.",
+        text: t === "tegas"
+          ? `90 persen orang di ${s} langsung mentok saat kena ${p} karena masih ngelakuin kesalahan fatal ini.`
+          : t === "misterius"
+          ? `Hati-hati, satu kebiasaan kecil soal ${s} ini kelihatan sepele tapi bikin ${p} makin parah.`
+          : `Pantesan ${s} kamu susah naik pas kena ${p}... coba cek, jangan-jangan masih ngelakuin salah ini!`
+      },
+      {
+        label: "4. Bukti & Solusi Cepat (Specificity)",
+        intonation: "Ucapkan angka atau langkah dengan artikulasi jelas agar terdengar meyakinkan.",
+        text: t === "tegas"
+          ? `Cukup ubah 3 langkah ini di ${s}, masalah ${p} bisa langsung kamu atasi tanpa perang harga.`
+          : t === "misterius"
+          ? `Cuma ganti satu hal kecil di ${s}, dan hasilnya saat menghadapi ${p} langsung beda jauh.`
+          : `Cuma butuh 30 detik buat ubah cara kamu jalanin ${s} biar gak keteteran lagi sama ${p}.`
+      },
+      {
+        label: "5. Call-Out Personal (Direct Target)",
+        intonation: "Tatap lensa seperti ngobrol 1-on-1 dengan teman dekat.",
+        text: t === "tegas"
+          ? `Khusus kamu yang lagi berjuang di ${s} dan pusing sama ${p}, wajib simak 3 poin ini sampai habis.`
+          : t === "misterius"
+          ? `Jujur aja, kamu lagi capek banget ngurusin ${s} gara-gara ${p}, kan? Coba dengerin ini bentar.`
+          : `Buat kamu yang lagi pusing soal ${s} karena ${p}, jangan di-scroll dulu—ini bakal nyelametin usahamu.`
+      }
+    ];
+
+    const tagBase = s.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).slice(0, 2).map(w => "#" + w).join(" ");
+    return sets.map(item => ({
+      ...item,
+      visual: vis,
+      script:
+        `[HOOK 0-3 DTK]\n${item.text}\n\n` +
+        `[JEMBATAN 3-7 DTK]\nBanyak orang fokus ikut-ikutan, padahal kunci menang di ${s} itu ada di pembeda yang langsung terasa.\n\n` +
+        `[ISI 3 POIN UTAMA]\n1. Fokus pada 1 keunggulan unik (rasa/kualitas/kecepatan) yang sulit ditiru.\n` +
+        `2. Perbaiki tampilan visual & kemasan/presentasi agar langsung menarik mata.\n` +
+        `3. Beri penawaran pancingan atau bonus kecil yang bikin orang ingat dan balik lagi.` +
+        (webFact ? `\n• Catatan Riset: ${webFact}` : "") +
+        `\n\n[CTA PENUTUP]\nSimpan video ini biar gak lupa, dan tulis di komentar: tantangan terbesarmu di ${s} sekarang apa?\n\n` +
+        `Hashtag: ${tagBase} #tips${info.niche} #kontenkreator #fypindonesia`
+    }));
   }
 };
