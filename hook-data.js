@@ -3,7 +3,7 @@ window.HOOK_DB = {
     {
       id: "kontradiksi",
       label: "1. Kontradiksi (Pattern Interrupt)",
-      intonation: "Tekankan kata pertama sedikit tinggi, beri jeda 0,3 detik lalu lanjut cepat.",
+      intonation: "Tekankan kata pertama dengan nada tegas, jeda 0,3 detik sebelum kalimat inti.",
       tpl: {
         santai: [
           "Stop percaya mitos soal {t}! Jujur, selama ini banyak banget yang kebalik cara mikirnya.",
@@ -25,7 +25,7 @@ window.HOOK_DB = {
     {
       id: "rahasia",
       label: "2. Rahasia (Curiosity Gap)",
-      intonation: "Turunkan volume sedikit di awal seperti membocorkan rahasia, lalu naikkan energi di akhir.",
+      intonation: "Turunkan volume sedikit di awal seolah membocorkan rahasia, lalu naikkan energi di akhir.",
       tpl: {
         santai: [
           "Sstt, jarang ada yang mau spill trik {t} ini, padahal efeknya gila banget kalau dicoba.",
@@ -47,7 +47,7 @@ window.HOOK_DB = {
     {
       id: "kesalahan",
       label: "3. Kesalahan Umum (Loss Aversion)",
-      intonation: "Gunakan nada mengingatkan dengan tempo cepat agar memicu rasa penasaran dan urgensi.",
+      intonation: "Tempo agak cepat dengan nada mengingatkan agar memicu urgensi dan rasa penasaran.",
       tpl: {
         santai: [
           "Pantesan hasil {t} kamu gitu-gitu aja... cek deh, jangan-jangan masih lakuin kesalahan ini!",
@@ -69,7 +69,7 @@ window.HOOK_DB = {
     {
       id: "hasil",
       label: "4. Bukti & Hasil Cepat (Specificity)",
-      intonation: "Ucapkan angka atau durasi secara jelas dan mantap untuk membangun kepercayaan instan.",
+      intonation: "Ucapkan angka atau durasi secara mantap dan jelas untuk membangun kepercayaan cepat.",
       tpl: {
         santai: [
           "Cuma butuh 30 detik buat ubah cara kamu soal {t}, dan hasilnya bakal langsung kerasa.",
@@ -91,7 +91,7 @@ window.HOOK_DB = {
     {
       id: "callout",
       label: "5. Call-Out Menohok (Direct Target)",
-      intonation: "Tatap kamera langsung, ucapkan dengan nada obrolan santai seolah bicara ke 1 orang.",
+      intonation: "Tatap lensa langsung, pakai nada obrolan personal seolah berbicara ke satu penonton.",
       tpl: {
         santai: [
           "Khusus kamu yang lagi pusing mikirin {t}, jangan di-scroll dulu—ini bakal nyelametin waktumu.",
@@ -113,20 +113,27 @@ window.HOOK_DB = {
   ],
 
   visuals: {
-    umum: "Tampilkan 3 kata kunci besar di tengah layar pada detik ke-1 dengan warna kontras.",
-    jualan: "Buka dengan close-up produk atau kondisi masalah sebelum pakai produk (before-after cepat).",
+    umum: "Tampilkan 3 kata kunci besar di tengah layar detik ke-1 dengan warna kontras.",
+    jualan: "Buka dengan close-up produk atau kondisi masalah sebelum pakai (before-after cepat).",
     edukasi: "Mulai dengan gestur menunjuk teks poin utama + efek suara whoosh tipis.",
     gaming: "Mulai 1 detik sebelum momen clutch/gagal tipis, lalu freeze-frame saat hook diucapkan.",
     cerita: "Rekam eye-contact jarak dekat tanpa intro 'halo guys', langsung masuk kalimat pertama."
   },
 
-  // Normalisasi ringan khusus bacaan TTS agar singkatan umum enak didengar
+  platforms: {
+    tiktok: "Pacing cepat (cut tiap 1,5–2 detik), teks rata tengah-atas aman dari caption.",
+    shorts: "Looping akhir ke awal, subtitle besar dan bersih tanpa menutupi subjek.",
+    shopee: "Tunjukkan barang fisik di 2 detik pertama + sebut manfaat paling terasa."
+  },
+
   normalizeForTTS(str) {
     return str
       .replace(/\bHP\b/g, "hape")
       .replace(/\bFYP\b/gi, "ef wai pi")
+      .replace(/\bPOV\b/gi, "pi o vi")
+      .replace(/\bCTA\b/gi, "si ti ei")
       .replace(/\bgak\b/gi, "nggak")
-      .replace(/\b90%/g, "90 persen")
+      .replace(/(\d+)%/g, "$1 persen")
       .replace(/—/g, ", ");
   }
 };
