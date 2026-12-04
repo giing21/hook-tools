@@ -5,15 +5,14 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
   function init() {
-    const GS = window.GS || {};
-    const { KB, VR, NET, UI, OPT, ENG } = GS;
+    const { KB, VR, NET, UI, OPT, ENG } = window.GS || {};
     const genBtn = $("generateBtn");
     if (!KB || !VR || !NET || !UI || !genBtn) {
       if ($("hkDot")) $("hkDot").className = "hk-dot err";
       if ($("hkStatusTxt")) $("hkStatusTxt").textContent = "Layanan sedang sinkronisasi, silakan refresh.";
       return;
     }
-    if (OPT) { OPT.injectCSS(); OPT.syncRisk(); }
+    if (OPT) OPT.injectCSS();
 
     let pref = { platform: "tiktok", mode: "smart", beat: "tegas", ...load("giing_hk_pref", {}) };
     let hooks = [], lastInfo = null, activeAu = null, activeIdx = null, voices = [], blobs = [];
@@ -23,12 +22,11 @@
       pref,
       p => {
         pref.platform = p; save("giing_hk_pref", pref);
-        hooks.forEach((_, i) => updateRadar(i));
-        if (lastInfo && ENG) ENG.renderPinned(ui.brain, lastInfo, pref.platform, UI.toast.bind(UI));
+        hooks.forEach((_, i) => updateMeta(i));
+        if (lastInfo && ENG) ENG.renderPinned(ui.brain, lastInfo, pref.platform);
       },
       t => { if ($("topicInput")) { $("topicInput").value = t; runGen(); } }
     );
-
     if (ENG) ENG.mountBeatUI(pref.beat, b => { pref.beat = b; save("giing_hk_pref", pref); UI.toast("Jeda intonasi diubah!"); });
 
     const el = {
@@ -46,7 +44,6 @@
     if ($("hkDot")) $("hkDot").className = "hk-dot ok";
     if ($("hkStatusTxt")) $("hkStatusTxt").textContent = "Studio Siap Digunakan";
 
-    // Favorit
     const getFav = () => load("giing_hk_fav", []);
     const syncStars = () => {
       const set = new Set(getFav());
@@ -67,14 +64,13 @@
         const sp = document.createElement("span"); sp.textContent = txt;
         const bx = document.createElement("div"); bx.style.cssText = "display:flex;gap:5px;flex-shrink:0;";
         const b1 = document.createElement("button"); b1.className = "hk-chip"; b1.textContent = "🎥"; b1.onclick = () => UI.openTP(txt);
-        const b2 = document.createElement("button"); b2.className = "hk-chip"; b2.textContent = "Salin"; b2.onclick = () => { navigator.clipboard?.writeText(txt); UI.toast("Favorit disalin!"); };
+        const b2 = document.createElement("button"); b2.className = "hk-chip"; b2.textContent = "Salin"; b2.onclick = () => UI.copyText(txt, "Favorit disalin!");
         const b3 = document.createElement("button"); b3.className = "hk-chip"; b3.textContent = "×"; b3.onclick = () => { save("giing_hk_fav", getFav().filter((_, k) => k !== idx)); renderFav(); syncStars(); };
         bx.append(b1, b2, b3); row.append(sp, bx); ui.favL.appendChild(row);
       });
     };
     ui.favClr.onclick = () => { localStorage.removeItem("giing_hk_fav"); renderFav(); syncStars(); UI.toast("Favorit dibersihkan."); };
 
-    // History
     const renderHist = () => UI.renderHist(load("giing_hk_hist", []));
     const pushHist = (topic, hook, score) => {
       const l = load("giing_hk_hist", []).filter(x => x.topic.toLowerCase() !== topic.toLowerCase());
@@ -82,63 +78,78 @@
     };
     if ($("hkClrH")) $("hkClrH").onclick = () => { localStorage.removeItem("giing_hk_hist"); renderHist(); UI.toast("Riwayat dibersihkan."); };
 
-    // Audio + Jeda Intonasi
     const stopAu = () => {
-      if (ENG) ENG.stop();
-      else if ("speechSynthesis" in window) speechSynthesis.cancel();
+      if (ENG) ENG.stop(); else if ("speechSynthesis" in window) speechSynthesis.cancel();
       if (activeAu) { activeAu.pause(); activeAu = null; }
       document.querySelectorAll(".hk-card.speaking").forEach(c => c.classList.remove("speaking"));
       document.querySelectorAll(".hk-btn-play.active").forEach(b => { b.classList.remove("active"); b.textContent = "▶ Putar"; });
       activeIdx = null;
     };
 
+    // Sinkronkan Skrip + hapus MP3 lama setiap kali hook diedit/dipertajam/diamankan
+    const syncHookEdit = (i, newText) => {
+      const it = hooks[i]; if (!it) return;
+      it.text = newText;
+      if (it.script) {
+        it.script = it.script.replace(/(\[HOOK[^\]]*\]\n)[^\n]+/i, "$1" + newText);
+        if ($("sc-" + i)) $("sc-" + i).textContent = it.script;
+      }
+      const au = $("au-" + i), dl = $("dl-" + i);
+      if (au && au.src) { if (activeIdx === i) stopAu(); au.removeAttribute("src"); au.style.display = "none"; }
+      if (dl) dl.style.display = "none";
+      updateMeta(i); syncStars();
+    };
+
     async function play(i, btn) {
       if (activeIdx === i) return stopAu();
       stopAu();
       const raw = hooks[i]?.text?.trim(); if (!raw) return UI.toast("Teks kosong.");
-      const baseSpoken = VR.normTTS(raw);
-      const rate = parseFloat(el.rate?.value || "1.1");
-      const card = btn.closest(".hk-card");
+      const baseSpoken = VR.normTTS(raw), rate = parseFloat(el.rate?.value || "1.1"), card = btn.closest(".hk-card");
 
       if (el.vMode?.value === "studio") {
+        let blob = null;
         try {
           activeIdx = i; card?.classList.add("speaking"); btn.classList.add("active"); btn.textContent = "⏳ Memproses...";
           const paced = ENG ? ENG.formatStudio(baseSpoken, pref.beat) : baseSpoken;
-          const url = URL.createObjectURL(await NET.fetchAudio(paced, el.voice?.value || "id-ID-ArdiNeural", rate));
-          blobs.push(url);
+          blob = await NET.fetchAudio(paced, el.voice?.value || "id-ID-ArdiNeural", rate);
+        } catch {
+          UI.toast("Audio studio sibuk, dialihkan ke suara standar."); stopAu();
+        }
+        if (blob) {
+          const url = URL.createObjectURL(blob); blobs.push(url);
           const au = $("au-" + i), dl = $("dl-" + i);
-          if (au) { au.src = url; au.style.display = "block"; activeAu = au; au.onended = stopAu; await au.play(); }
           if (dl) { dl.href = url; dl.download = `hook-${i + 1}.mp3`; dl.style.display = "inline-block"; }
-          btn.textContent = "■ Stop"; UI.toast("Audio HD berjeda siap + MP3!");
+          if (au) {
+            au.src = url; au.style.display = "block"; activeAu = au; au.onended = stopAu;
+            try {
+              await au.play();
+              btn.textContent = "■ Stop"; UI.toast("Audio HD berjeda siap + MP3!");
+            } catch {
+              // Autoplay diblokir browser HP — player & MP3 tetap tampil!
+              card?.classList.remove("speaking"); btn.classList.remove("active"); btn.textContent = "▶ Putar"; activeIdx = null;
+              UI.toast("MP3 siap! Tekan ▶ pada pemutar audio di bawah.");
+            }
+          }
           return;
-        } catch { UI.toast("Audio studio sibuk, dialihkan ke suara standar."); stopAu(); }
+        }
       }
       if (!("speechSynthesis" in window)) return UI.toast("Browser tidak mendukung pemutar suara.");
       const v = voices.find(x => /id[-_]ID/i.test(x.lang)) || voices.find(x => /indones/i.test(x.name));
       activeIdx = i; card?.classList.add("speaking"); btn.classList.add("active"); btn.textContent = "■ Stop";
-      if (ENG) {
-        ENG.speakRhythm(baseSpoken, rate, v, pref.beat, stopAu);
-      } else {
-        const u = new SpeechSynthesisUtterance(baseSpoken); u.lang = "id-ID"; u.rate = rate;
-        if (v) u.voice = v;
-        u.onend = u.onerror = stopAu; speechSynthesis.speak(u);
-      }
+      if (ENG) ENG.speakRhythm(baseSpoken, rate, v, pref.beat, stopAu);
+      else { const u = new SpeechSynthesisUtterance(baseSpoken); u.lang = "id-ID"; u.rate = rate; if (v) u.voice = v; u.onend = u.onerror = stopAu; speechSynthesis.speak(u); }
     }
 
     const updateRadar = i => {
-      const box = $("rd-" + i);
-      if (!box || !OPT || !hooks[i]) return;
+      const box = $("rd-" + i); if (!box || !OPT || !hooks[i]) return;
       const hits = OPT.scan(hooks[i].text, pref.platform);
       if (!hits.length) { box.classList.remove("on"); box.innerHTML = ""; return; }
-      const h = hits[0];
-      box.classList.add("on");
-      box.innerHTML =
-        `<span>🛡 <b>Radar Safe-Word:</b> "${UI.esc(h.bad)}" (${UI.esc(h.reason)})</span>` +
-        `<button type="button" class="hk-radar-btn" data-a="safe" data-i="${i}">🛡 Amankan 1-Klik</button>`;
+      const h = hits[0]; box.classList.add("on");
+      box.innerHTML = `<span>🛡 <b>Radar Safe-Word:</b> "${UI.esc(h.bad)}" (${UI.esc(h.reason)})</span><button type="button" class="hk-radar-btn" data-a="safe" data-i="${i}">🛡 Amankan 1-Klik</button>`;
     };
 
     const updateMeta = i => {
-      const m = VR.predict(hooks[i].text, parseFloat(el.rate?.value || "1.1"), lastInfo);
+      const m = VR.predict(hooks[i].text, parseFloat(el.rate?.value || "1.1"), lastInfo, pref.platform);
       if ($("m-" + i)) { $("m-" + i).className = "hk-meter " + m.cls; $("m-" + i).textContent = m.label; }
       if ($("s-" + i)) $("s-" + i).textContent = `Viral ${m.score}/100`;
       if ($("vp-" + i)) $("vp-" + i).innerHTML = `<span>📈 Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span><div class="hk-vb"><i style="width:${m.score}%"></i></div>`;
@@ -154,26 +165,24 @@
         (res.info.intentSummary ? `<div style="margin-top:6px;font-size:.76rem;color:#e2e8f0;">🎯 <b>Fokus Konten:</b> ${UI.esc(res.info.intentSummary)}</div>` : "") +
         `<div class="hk-brain-grid"><div class="hk-stat"><span>Target Audiens</span><strong>${UI.esc(res.info.audience)}</strong></div><div class="hk-stat"><span>Pemicu Emosi</span><strong>${UI.esc(res.info.emotion)}</strong></div><div class="hk-stat"><span>Sudut Pandang</span><strong>${UI.esc(res.info.angle)}</strong></div></div>` +
         (tags.length ? `<div class="hk-tgw">${tags.map(t => `<span class="hk-tgp">${UI.esc(t)}</span>`).join("")}<button type="button" id="hkCpTag" class="hk-chip" style="padding:2px 9px;font-size:.7rem;">Salin Hashtag</button></div>` : "");
-      if ($("hkCpTag")) $("hkCpTag").onclick = () => { navigator.clipboard?.writeText(tags.join(" ")); UI.toast("Hashtag disalin!"); };
-
-      if (ENG) ENG.renderPinned(ui.brain, res.info, pref.platform, UI.toast.bind(UI));
+      if ($("hkCpTag")) $("hkCpTag").onclick = () => UI.copyText(tags.join(" "), "Hashtag disalin!");
+      if (ENG) ENG.renderPinned(ui.brain, res.info, pref.platform);
 
       const rate = parseFloat(el.rate?.value || "1.1"), favSet = new Set(getFav()), frag = document.createDocumentFragment();
       ui.head.style.display = "flex"; ui.area.innerHTML = "";
       hooks.forEach((it, i) => {
-        const m = VR.predict(it.text, rate, lastInfo), on = favSet.has(it.text.trim());
+        const m = VR.predict(it.text, rate, lastInfo, pref.platform), on = favSet.has(it.text.trim());
         const c = document.createElement("div"); c.className = "hk-card"; c.style.contentVisibility = "visible";
         c.innerHTML =
           `<div class="hk-card-top"><span class="hk-tag">${UI.esc(it.label)}</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><span class="hk-score" id="s-${i}">Viral ${m.score}/100</span><span class="hk-meter ${m.cls}" id="m-${i}">${m.label}</span></div></div>` +
           `<div class="hk-vp" id="vp-${i}"><span>📈 Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span><div class="hk-vb"><i style="width:${m.score}%"></i></div></div>` +
-          `<div class="hk-radar" id="rd-${i}"></div>` +
-          `<textarea class="hk-editor" id="ed-${i}"></textarea>` +
+          `<div class="hk-radar" id="rd-${i}"></div><textarea class="hk-editor" id="ed-${i}"></textarea>` +
           `<div class="hk-cue"><strong>Intonasi:</strong> ${UI.esc(it.intonation)}<br><strong>Visual 3 Detik:</strong> ${UI.esc(it.visual)}</div>` +
           `<div class="hk-script-box" id="sc-${i}"></div>` +
           `<div class="hk-acts"><button type="button" class="hk-btn hk-btn-play" data-a="play" data-i="${i}">▶ Putar</button><button type="button" class="hk-btn hk-btn-boost" data-a="boost" data-i="${i}">✨ Pertajam</button><a class="hk-btn hk-btn-dl" id="dl-${i}">⬇ MP3</a><button type="button" class="hk-btn" data-a="srt" data-i="${i}">⬇ SRT</button><button type="button" class="hk-btn" data-a="script" data-i="${i}">📄 Skrip</button><button type="button" class="hk-btn" data-a="tp" data-i="${i}">🎥 Prompter</button><button type="button" class="hk-btn" data-a="copy" data-i="${i}">Salin</button><button type="button" class="hk-btn" data-a="studio" data-i="${i}">Studio TTS ↗</button><button type="button" class="hk-btn${on ? " saved" : ""}" data-a="save" data-i="${i}">${on ? "★ Tersimpan" : "★ Simpan"}</button></div>` +
           `<audio class="hk-audio" id="au-${i}" controls></audio>`;
         const ed = c.querySelector("#ed-" + i); ed.value = it.text;
-        ed.oninput = () => { hooks[i].text = ed.value; updateMeta(i); syncStars(); };
+        ed.oninput = () => syncHookEdit(i, ed.value);
         c.querySelector("#sc-" + i).textContent = it.script;
         frag.appendChild(c);
       });
@@ -200,19 +209,28 @@
       if (pref.mode !== "local" && NET.getQuota().u >= NET.DAILY_LIMIT) {
         return UI.toast(`Kuota Mode Cerdas habis (${NET.DAILY_LIMIT}/${NET.DAILY_LIMIT}). Pilih Mode Ringan.`);
       }
-      busy = true; stopAu(); blobs.forEach(u => URL.revokeObjectURL(u)); blobs = [];
+      // Batasi ukuran cache memori browser
+      if (NET._cache && NET._cache.size > 25) NET._cache.clear();
+
+      busy = true; let cdStarted = false;
+      stopAu(); blobs.forEach(u => URL.revokeObjectURL(u)); blobs = [];
       el.gen.disabled = true; el.gen.textContent = "⏳ Meracik 5 Hook & Skrip...";
       try {
         const res = await NET.generate(chk.text, el.niche?.value || "umum", el.tone?.value || "santai", pref.platform, pref.mode, hp);
-        if (res.blocked) { UI.toast(res.error); el.gen.disabled = false; el.gen.textContent = "⚡ Buat 5 Hook Psikologis + Skrip"; return; }
+        if (res.blocked) return UI.toast(res.error);
         hooks = res.hooks; renderAll(res);
         if (!res.fromCache && pref.mode !== "local") { NET.useQuota(); syncQuota(); }
-        const top = VR.predict(hooks[0].text, parseFloat(el.rate?.value || "1.1"), res.info).score;
+        const top = VR.predict(hooks[0].text, parseFloat(el.rate?.value || "1.1"), res.info, pref.platform).score;
         pushHist(chk.text, hooks[0].text, top);
         UI.toast(`5 Hook + Pinned Comment siap (${res.elapsed})!`);
         ui.brain.scrollIntoView({ behavior: "smooth", block: "start" });
-        startCD();
-      } finally { busy = false; }
+        cdStarted = true; startCD();
+      } catch {
+        UI.toast("Terjadi kendala sementara, silakan coba lagi.");
+      } finally {
+        busy = false;
+        if (!cdStarted) { el.gen.disabled = false; el.gen.textContent = "⚡ Buat 5 Hook Psikologis + Skrip"; }
+      }
     }
 
     el.gen.onclick = runGen;
@@ -225,29 +243,26 @@
       if (a === "play") play(i, b);
       else if (a === "safe" && OPT) {
         const res = OPT.sanitize(it.text, pref.platform);
-        it.text = res.text; if ($("ed-" + i)) $("ed-" + i).value = res.text;
-        updateMeta(i); syncStars(); UI.toast("🛡 Kata rawan limit sudah diamankan!");
+        if ($("ed-" + i)) $("ed-" + i).value = res.text;
+        syncHookEdit(i, res.text); UI.toast("🛡 Diamankan & skrip disinkronkan!");
       }
       else if (a === "boost" && OPT) {
         const r = OPT.boost(it.text, parseFloat(el.rate?.value || "1.1"), lastInfo, pref.platform);
-        if (!r.changed) return UI.toast(`✨ Hook ini sudah optimal (${r.after}/100)!`);
-        it.text = r.text; if ($("ed-" + i)) $("ed-" + i).value = r.text;
-        updateMeta(i); syncStars();
+        if (!r.changed) return UI.toast(`✨ Hook sudah optimal (${r.after}/100)!`);
+        if ($("ed-" + i)) $("ed-" + i).value = r.text;
+        syncHookEdit(i, r.text);
         const diff = r.after - r.before;
         UI.toast(`✨ Dipertajam: ${r.before} → ${r.after}/100 (${diff >= 0 ? "+" + diff : diff})`);
       }
       else if (a === "srt") {
-        const aEl = document.createElement("a");
-        aEl.href = URL.createObjectURL(new Blob([VR.toSRT(it.text, parseFloat(el.rate?.value || "1.1"))], { type: "text/plain;charset=utf-8" }));
-        aEl.download = `subtitle-hook-${i + 1}.srt`; aEl.click(); UI.toast("File .SRT siap ke CapCut!");
+        const u = URL.createObjectURL(new Blob([VR.toSRT(it.text, parseFloat(el.rate?.value || "1.1"))], { type: "text/plain;charset=utf-8" }));
+        const aEl = document.createElement("a"); aEl.href = u; aEl.download = `subtitle-hook-${i + 1}.srt`; aEl.click();
+        setTimeout(() => URL.revokeObjectURL(u), 2000); UI.toast("File .SRT siap ke CapCut!");
       }
       else if (a === "script") $("sc-" + i)?.classList.toggle("open");
       else if (a === "tp") UI.openTP(it.script || it.text);
-      else if (a === "copy") { navigator.clipboard?.writeText(it.text); UI.toast("Hook disalin!"); }
-      else if (a === "studio") {
-        const outTxt = ENG ? ENG.formatStudio(it.text, pref.beat) : it.text;
-        window.open(`${NET.STUDIO_URL}?text=${encodeURIComponent(outTxt)}`, "_blank");
-      }
+      else if (a === "copy") UI.copyText(it.text, "Hook disalin!");
+      else if (a === "studio") window.open(`${NET.STUDIO_URL}?text=${encodeURIComponent(ENG ? ENG.formatStudio(it.text, pref.beat) : it.text)}`, "_blank");
       else if (a === "save") {
         let l = getFav(); const tx = it.text.trim();
         if (l.includes(tx)) { l = l.filter(x => x !== tx); UI.toast("Dihapus dari favorit."); }
