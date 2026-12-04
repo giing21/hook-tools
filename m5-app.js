@@ -6,13 +6,14 @@
 
   function init() {
     const GS = window.GS || {};
-    const { KB, VR, NET, UI } = GS;
+    const { KB, VR, NET, UI, OPT } = GS;
     const genBtn = $("generateBtn");
     if (!KB || !VR || !NET || !UI || !genBtn) {
       if ($("hkDot")) $("hkDot").className = "hk-dot err";
       if ($("hkStatusTxt")) $("hkStatusTxt").textContent = "Layanan sedang sinkronisasi, silakan refresh.";
       return;
     }
+    if (OPT) { OPT.injectCSS(); OPT.syncRisk(); }
 
     let pref = { platform: "tiktok", mode: "smart", ...load("giing_hk_pref", {}) };
     let hooks = [], lastInfo = null, activeAu = null, activeIdx = null, voices = [], blobs = [];
@@ -20,7 +21,7 @@
 
     const ui = UI.boot(
       pref,
-      p => { pref.platform = p; save("giing_hk_pref", pref); },
+      p => { pref.platform = p; save("giing_hk_pref", pref); hooks.forEach((_, i) => updateRadar(i)); },
       t => { if ($("topicInput")) { $("topicInput").value = t; runGen(); } }
     );
 
@@ -36,7 +37,6 @@
 
     const syncQuota = () => UI.refreshQuota(Math.max(0, NET.DAILY_LIMIT - NET.getQuota().u), NET.DAILY_LIMIT);
     syncQuota();
-
     if ($("hkDot")) $("hkDot").className = "hk-dot ok";
     if ($("hkStatusTxt")) $("hkStatusTxt").textContent = "Studio Siap Digunakan";
 
@@ -111,11 +111,24 @@
       u.onend = u.onerror = stopAu; speechSynthesis.speak(u);
     }
 
+    const updateRadar = i => {
+      const box = $("rd-" + i);
+      if (!box || !OPT || !hooks[i]) return;
+      const hits = OPT.scan(hooks[i].text, pref.platform);
+      if (!hits.length) { box.classList.remove("on"); box.innerHTML = ""; return; }
+      const h = hits[0];
+      box.classList.add("on");
+      box.innerHTML =
+        `<span>🛡 <b>Radar Safe-Word:</b> "${UI.esc(h.bad)}" (${UI.esc(h.reason)})</span>` +
+        `<button type="button" class="hk-radar-btn" data-a="safe" data-i="${i}">🛡 Amankan 1-Klik</button>`;
+    };
+
     const updateMeta = i => {
       const m = VR.predict(hooks[i].text, parseFloat(el.rate?.value || "1.1"), lastInfo);
       if ($("m-" + i)) { $("m-" + i).className = "hk-meter " + m.cls; $("m-" + i).textContent = m.label; }
       if ($("s-" + i)) $("s-" + i).textContent = `Viral ${m.score}/100`;
       if ($("vp-" + i)) $("vp-" + i).innerHTML = `<span>📈 Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span><div class="hk-vb"><i style="width:${m.score}%"></i></div>`;
+      updateRadar(i);
     };
 
     function renderAll(res) {
@@ -127,7 +140,7 @@
         (res.info.intentSummary ? `<div style="margin-top:6px;font-size:.76rem;color:#e2e8f0;">🎯 <b>Fokus Konten:</b> ${UI.esc(res.info.intentSummary)}</div>` : "") +
         `<div class="hk-brain-grid"><div class="hk-stat"><span>Target Audiens</span><strong>${UI.esc(res.info.audience)}</strong></div><div class="hk-stat"><span>Pemicu Emosi</span><strong>${UI.esc(res.info.emotion)}</strong></div><div class="hk-stat"><span>Sudut Pandang</span><strong>${UI.esc(res.info.angle)}</strong></div></div>` +
         (tags.length ? `<div class="hk-tgw">${tags.map(t => `<span class="hk-tgp">${UI.esc(t)}</span>`).join("")}<button type="button" id="hkCpTag" class="hk-chip" style="padding:2px 9px;font-size:.7rem;">Salin Hashtag</button></div>` : "");
-      if ($("hkCpTag")) $("hkCpTag").onclick = () => { navigator.clipboard?.writeText(tags.join(" ")); UI.toast("10 Hashtag disalin!"); };
+      if ($("hkCpTag")) $("hkCpTag").onclick = () => { navigator.clipboard?.writeText(tags.join(" ")); UI.toast("Hashtag disalin!"); };
 
       const rate = parseFloat(el.rate?.value || "1.1"), favSet = new Set(getFav()), frag = document.createDocumentFragment();
       ui.head.style.display = "flex"; ui.area.innerHTML = "";
@@ -137,10 +150,11 @@
         c.innerHTML =
           `<div class="hk-card-top"><span class="hk-tag">${UI.esc(it.label)}</span><div style="display:flex;gap:5px;flex-wrap:wrap;"><span class="hk-score" id="s-${i}">Viral ${m.score}/100</span><span class="hk-meter ${m.cls}" id="m-${i}">${m.label}</span></div></div>` +
           `<div class="hk-vp" id="vp-${i}"><span>📈 Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span><div class="hk-vb"><i style="width:${m.score}%"></i></div></div>` +
+          `<div class="hk-radar" id="rd-${i}"></div>` +
           `<textarea class="hk-editor" id="ed-${i}"></textarea>` +
           `<div class="hk-cue"><strong>Intonasi:</strong> ${UI.esc(it.intonation)}<br><strong>Visual 3 Detik:</strong> ${UI.esc(it.visual)}</div>` +
           `<div class="hk-script-box" id="sc-${i}"></div>` +
-          `<div class="hk-acts"><button type="button" class="hk-btn hk-btn-play" data-a="play" data-i="${i}">▶ Putar</button><a class="hk-btn hk-btn-dl" id="dl-${i}">⬇ MP3</a><button type="button" class="hk-btn" data-a="srt" data-i="${i}">⬇ SRT</button><button type="button" class="hk-btn" data-a="script" data-i="${i}">📄 Skrip</button><button type="button" class="hk-btn" data-a="tp" data-i="${i}">🎥 Prompter</button><button type="button" class="hk-btn" data-a="copy" data-i="${i}">Salin</button><button type="button" class="hk-btn" data-a="studio" data-i="${i}">Studio TTS ↗</button><button type="button" class="hk-btn${on ? " saved" : ""}" data-a="save" data-i="${i}">${on ? "★ Tersimpan" : "★ Simpan"}</button></div>` +
+          `<div class="hk-acts"><button type="button" class="hk-btn hk-btn-play" data-a="play" data-i="${i}">▶ Putar</button><button type="button" class="hk-btn hk-btn-boost" data-a="boost" data-i="${i}">✨ Pertajam</button><a class="hk-btn hk-btn-dl" id="dl-${i}">⬇ MP3</a><button type="button" class="hk-btn" data-a="srt" data-i="${i}">⬇ SRT</button><button type="button" class="hk-btn" data-a="script" data-i="${i}">📄 Skrip</button><button type="button" class="hk-btn" data-a="tp" data-i="${i}">🎥 Prompter</button><button type="button" class="hk-btn" data-a="copy" data-i="${i}">Salin</button><button type="button" class="hk-btn" data-a="studio" data-i="${i}">Studio TTS ↗</button><button type="button" class="hk-btn${on ? " saved" : ""}" data-a="save" data-i="${i}">${on ? "★ Tersimpan" : "★ Simpan"}</button></div>` +
           `<audio class="hk-audio" id="au-${i}" controls></audio>`;
         const ed = c.querySelector("#ed-" + i); ed.value = it.text;
         ed.oninput = () => { hooks[i].text = ed.value; updateMeta(i); syncStars(); };
@@ -148,6 +162,7 @@
         frag.appendChild(c);
       });
       ui.area.appendChild(frag);
+      hooks.forEach((_, i) => updateRadar(i));
     }
 
     const startCD = () => {
@@ -178,7 +193,7 @@
         if (!res.fromCache && pref.mode !== "local") { NET.useQuota(); syncQuota(); }
         const top = VR.predict(hooks[0].text, parseFloat(el.rate?.value || "1.1"), res.info).score;
         pushHist(chk.text, hooks[0].text, top);
-        UI.toast(`5 Hook siap (${res.elapsed}) • Skor ${top}/100!`);
+        UI.toast(`5 Hook siap (${res.elapsed}) • Skor puncak ${top}/100!`);
         ui.brain.scrollIntoView({ behavior: "smooth", block: "start" });
         startCD();
       } finally { busy = false; }
@@ -192,6 +207,22 @@
       const b = e.target.closest("[data-a]"); if (!b) return;
       const i = +b.dataset.i, a = b.dataset.a, it = hooks[i]; if (!it) return;
       if (a === "play") play(i, b);
+      else if (a === "safe" && OPT) {
+        const res = OPT.sanitize(it.text, pref.platform);
+        it.text = res.text;
+        if ($("ed-" + i)) $("ed-" + i).value = res.text;
+        updateMeta(i); syncStars();
+        UI.toast("🛡 Kata rawan limit sudah diamankan!");
+      }
+      else if (a === "boost" && OPT) {
+        const r = OPT.boost(it.text, parseFloat(el.rate?.value || "1.1"), lastInfo, pref.platform);
+        if (!r.changed) return UI.toast(`✨ Hook ini sudah optimal (${r.after}/100)!`);
+        it.text = r.text;
+        if ($("ed-" + i)) $("ed-" + i).value = r.text;
+        updateMeta(i); syncStars();
+        const diff = r.after - r.before;
+        UI.toast(`✨ Dipertajam: ${r.before} → ${r.after}/100 (${diff >= 0 ? "+" + diff : diff})`);
+      }
       else if (a === "srt") {
         const aEl = document.createElement("a");
         aEl.href = URL.createObjectURL(new Blob([VR.toSRT(it.text, parseFloat(el.rate?.value || "1.1"))], { type: "text/plain;charset=utf-8" }));
@@ -214,4 +245,3 @@
   else init();
 })();
 // === AKHIR FILE ===
-            
