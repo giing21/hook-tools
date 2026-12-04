@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const STORE_CFG = "giing_hook_cfg_v4";
-  const STORE_FAV = "giing_hook_fav_v2";
-  const STORE_HIST = "giing_hook_hist_v4";
+  const STORE_CFG = "giing_hook_cfg_v5";
+  const STORE_FAV = "giing_hook_fav_v5";
+  const STORE_HIST = "giing_hook_hist_v5";
   const DEFAULT_CFG = {
     ttsUrl: "https://e-tts-giing.vercel.app/api/tts",
     ttsBackup: "https://qebr-giing.vercel.app/api/tts",
@@ -23,6 +23,30 @@
   const loadJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? fb; } catch { return fb; } };
   const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+  // Inject CSS tambahan v5.0 otomatis (Prompter fix, Bintang aktif, Viral Predictor Bar)
+  function injectV5Styles() {
+    if ($("hkV5Css")) return;
+    const st = document.createElement("style");
+    st.id = "hkV5Css";
+    st.textContent = `
+      .hk-vpred{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:7px 9px;border-radius:9px;background:rgba(15,23,42,.78);border:1px solid rgba(34,211,238,.2);font-size:.71rem;color:#cbd5e1}
+      .hk-vpred b{color:#34d399}
+      .hk-vbar{width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:3px}
+      .hk-vbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6366f1,#22d3ee,#10b981);transition:width .25s}
+      .hk-btn.saved{background:rgba(245,158,11,.22)!important;border-color:#f59e0b!important;color:#fde68a!important}
+      .hk-tags-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+      .hk-tag-pill{font-size:.7rem;padding:3px 8px;border-radius:999px;background:rgba(99,102,241,.16);color:#c7d2fe;border:1px solid rgba(99,102,241,.3);cursor:pointer}
+      #hkTpModal{position:fixed;inset:0;background:rgba(4,7,14,.97);z-index:99999;display:none;flex-direction:column;padding:16px;color:#fff;font-family:system-ui,sans-serif}
+      #hkTpModal.open{display:flex!important}
+      #hkTpScroll{flex:1;overflow-y:auto;font-weight:700;line-height:1.55;padding:14vh 8px 42vh;text-align:center;font-size:26px;white-space:pre-line}
+      #hkTpScroll.mirror{transform:scaleX(-1)}
+      .hk-tp-ctrl{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)}
+      .hk-tp-ctrl button{padding:9px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:#1a2338;color:#fff;font-size:.8rem;font-weight:600;cursor:pointer}
+      .hk-tp-ctrl .primary{background:#0891b2;border-color:#22d3ee}
+    `;
+    document.head.appendChild(st);
+  }
+
   function detectGPU() {
     try {
       const c = document.createElement("canvas");
@@ -34,54 +58,63 @@
     } catch { return "GPU Ready"; }
   }
 
-  function injectProBars(cfg, onSelectPlatform, onPickHistory) {
+  // Buat Teleprompter langsung di document.body agar 100% pasti bekerja di XtGem
+  function ensureTeleprompter() {
+    const oldTp = $("hkTeleprompter");
+    if (oldTp) oldTp.remove();
+    if ($("hkTpModal")) return $("hkTpModal");
+    const m = document.createElement("div");
+    m.id = "hkTpModal";
+    m.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.12);font-size:.8rem;color:#67e8f9;">' +
+      '  <strong>🎥 Teleprompter Studio</strong><span id="hkTpSpdLbl">Speed: Normal</span>' +
+      '</div>' +
+      '<div id="hkTpScroll"></div>' +
+      '<div class="hk-tp-ctrl">' +
+      '  <button type="button" id="hkTpPlayBtn" class="primary">▶ Mulai Gulir</button>' +
+      '  <button type="button" id="hkTpSlowBtn">− Pelan</button>' +
+      '  <button type="button" id="hkTpFastBtn">+ Cepat</button>' +
+      '  <button type="button" id="hkTpFontBtn">Aa Font</button>' +
+      '  <button type="button" id="hkTpMirrorBtn">⇄ Mirror</button>' +
+      '  <button type="button" id="hkTpCloseBtn" style="background:#7f1d1d;">✕ Tutup</button>' +
+      '</div>';
+    document.body.appendChild(m);
+    return m;
+  }
+
+  function injectProUI(cfg, onSelectPlatform, onPickHistory) {
     const statusBar = $("hkDot")?.closest(".hk-status-bar");
-    // 1. Hardware GPU+CPU + Live FPS bar + Smooth History Ticker
     if (statusBar && !$("hkHwBar")) {
       const cores = navigator.hardwareConcurrency || 4;
-      const gpu = detectGPU();
       const hw = document.createElement("div");
-      hw.id = "hkHwBar";
-      hw.className = "hk-hw-bar";
+      hw.id = "hkHwBar"; hw.className = "hk-hw-bar";
       hw.innerHTML =
-        `<span>⚙ CPU ${cores}-Core • GPU: <b style="color:#e2e8f0;">${gpu}</b></span>` +
+        `<span>⚙ CPU ${cores}-Core • GPU: <b style="color:#e2e8f0;">${detectGPU()}</b></span>` +
         `<span id="hkFpsPill" class="hk-fps-pill">GPU • 60 FPS</span>`;
       statusBar.insertAdjacentElement("afterend", hw);
 
       const tk = document.createElement("div");
-      tk.id = "hkTickerBox";
-      tk.className = "hk-ticker-box";
-      tk.style.display = "none";
+      tk.id = "hkTickerBox"; tk.className = "hk-ticker-box"; tk.style.display = "none";
       tk.innerHTML =
         '<div class="hk-ticker-head"><span>🕒 Riwayat Kreator Lokal (Tap untuk muat ulang)</span><button type="button" id="hkClearHist" class="hk-chip" style="padding:2px 8px;font-size:.66rem;">Bersihkan</button></div>' +
         '<div class="hk-ticker-view" id="hkTickerView"><div class="hk-ticker-track" id="hkTickerTrack"></div></div>';
       hw.insertAdjacentElement("afterend", tk);
     }
 
-    // 2. Platform Switcher (TikTok / Reels / Shorts / Shopee)
     const genBtn = $("generateBtn");
     if (genBtn && !$("hkPlatRow")) {
       const pr = document.createElement("div");
-      pr.id = "hkPlatRow";
-      pr.className = "hk-plat-row";
-      const list = [
-        ["tiktok", "TikTok FYP"], ["reels", "IG Reels"],
-        ["shorts", "YT Shorts"], ["shopee", "Shopee Video"]
-      ];
-      pr.innerHTML = list.map(([id, nm]) =>
-        `<button type="button" class="hk-plat-btn${cfg.platform === id ? " active" : ""}" data-p="${id}">${nm}</button>`
-      ).join("");
+      pr.id = "hkPlatRow"; pr.className = "hk-plat-row";
+      pr.innerHTML = [["tiktok","TikTok FYP"],["reels","IG Reels"],["shorts","YT Shorts"],["shopee","Shopee Video"]]
+        .map(([id, nm]) => `<button type="button" class="hk-plat-btn${cfg.platform === id ? " active" : ""}" data-p="${id}">${nm}</button>`).join("");
       genBtn.insertAdjacentElement("beforebegin", pr);
       pr.onclick = e => {
-        const b = e.target.closest("[data-p]");
-        if (!b) return;
+        const b = e.target.closest("[data-p]"); if (!b) return;
         pr.querySelectorAll(".hk-plat-btn").forEach(x => x.classList.remove("active"));
-        b.classList.add("active");
-        onSelectPlatform(b.dataset.p);
+        b.classList.add("active"); onSelectPlatform(b.dataset.p);
       };
     }
 
-    // 3. Wadah hasil tepat di bawah tombol Generate (di atas iklan XtGem)
     const hostPanel = genBtn.closest(".hk-panel") || genBtn.parentElement;
     let mount = $("hkMountPoint");
     if (!mount) {
@@ -90,13 +123,20 @@
       mount.style.marginTop = "14px";
       hostPanel.insertAdjacentElement("afterend", mount);
     }
-    if (!$("hkBrainLive")) {
-      mount.innerHTML =
-        '<div id="hkBrainLive" class="hk-brain" style="display:none;"></div>' +
-        '<div id="hkHeadLive" class="hk-status-bar" style="display:none;"><span>Tap teks untuk edit • <b>Skrip</b> isi+CTA • <b>SRT</b> subtitle CapCut</span></div>' +
-        '<div id="hkAreaLive"></div>';
-    }
-    ["brainBox", "resultsHead"].forEach(id => { if ($(id)) $(id).style.display = "none"; });
+    mount.innerHTML =
+      '<div id="hkBrainLive" class="hk-brain" style="display:none;"></div>' +
+      '<div id="hkHeadLive" class="hk-status-bar" style="display:none;"><span>Edit teks langsung • <b>Skrip</b> isi+CTA • <b>SRT</b> subtitle CapCut</span></div>' +
+      '<div id="hkAreaLive"></div>' +
+      '<div id="hkFavLive" class="hk-saved" style="display:none;margin-top:12px;">' +
+      '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '    <strong style="font-size:.86rem;color:#fde68a;">★ Hook Favorit Tersimpan (<span id="hkFavCount">0</span>)</strong>' +
+      '    <button id="hkClearFavLive" type="button" class="hk-chip">Hapus Semua</button>' +
+      '  </div>' +
+      '  <div id="hkFavListLive"></div>' +
+      '</div>';
+
+    // Sembunyikan wadah lama di Blok 4 agar tidak dobel di bawah iklan
+    ["brainBox","resultsHead","savedSection"].forEach(id => { if ($(id)) $(id).style.display = "none"; });
     if ($("resultsArea")) $("resultsArea").innerHTML = "";
 
     const track = $("hkTickerTrack");
@@ -104,15 +144,14 @@
       const it = e.target.closest("[data-topic]");
       if (it) onPickHistory(it.dataset.topic);
     };
-
-    return { brain: $("hkBrainLive"), head: $("hkHeadLive"), area: $("hkAreaLive") };
+    return {
+      brain: $("hkBrainLive"), head: $("hkHeadLive"), area: $("hkAreaLive"),
+      favBox: $("hkFavLive"), favList: $("hkFavListLive"), favCount: $("hkFavCount"), favClear: $("hkClearFavLive")
+    };
   }
 
-  // Smooth GPU Ticker + Real-Time FPS Loop
   function startGpuLoop() {
-    let frames = 0, lastFpsAt = performance.now(), lastTick = lastFpsAt;
-    let offset = 0, paused = false;
-
+    let frames = 0, lastFpsAt = performance.now(), lastTick = lastFpsAt, offset = 0, paused = false;
     const view = $("hkTickerView");
     if (view) {
       view.addEventListener("pointerenter", () => { paused = true; });
@@ -120,25 +159,20 @@
       view.addEventListener("touchstart", () => { paused = true; }, { passive: true });
       view.addEventListener("touchend", () => { setTimeout(() => { paused = false; }, 1200); }, { passive: true });
     }
-
     function step(now) {
       frames++;
       const dt = Math.min(48, now - lastTick);
       lastTick = now;
-
       if (now - lastFpsAt >= 600) {
-        const fps = Math.round((frames * 1000) / (now - lastFpsAt));
         const pill = $("hkFpsPill");
-        if (pill) pill.textContent = `GPU • ${Math.min(120, fps)} FPS`;
-        frames = 0;
-        lastFpsAt = now;
+        if (pill) pill.textContent = `GPU • ${Math.min(120, Math.round((frames * 1000) / (now - lastFpsAt)))} FPS`;
+        frames = 0; lastFpsAt = now;
       }
-
       const track = $("hkTickerTrack");
       if (track && !paused && track.dataset.scroll === "1") {
         const half = track.scrollWidth / 2;
         if (half > 20) {
-          offset += dt * 0.045; // Kecepatan smooth konstan di 60Hz maupun 120Hz
+          offset += dt * 0.045;
           if (offset >= half) offset -= half;
           track.style.transform = `translate3d(${-offset.toFixed(1)}px,0,0)`;
         }
@@ -150,16 +184,22 @@
 
   function init() {
     try {
+      injectV5Styles();
       const DB = window.HOOK_DB, AI = window.HOOK_AI, genBtn = $("generateBtn");
-      if (!DB?.analyzeTopic || !AI?.generate || !genBtn) {
-        return setStatus("err", "File v4.0 belum lengkap di GitHub.");
+      if (!DB?.predictViral || !AI?.generate || !genBtn) {
+        return setStatus("err", "Update hook-data.js & hook-ai.js ke v5.0 di GitHub!");
       }
 
       let cfg = { ...DEFAULT_CFG, ...loadJSON(STORE_CFG, {}) };
-      let hooks = [], activeAudio = null, activeIdx = null, voices = [], blobUrls = [];
-      let tpTimer = null, isBusy = false, lastRunAt = 0;
+      let hooks = [], lastInfo = null, activeAudio = null, activeIdx = null, voices = [], blobUrls = [];
+      let isBusy = false, lastRunAt = 0;
 
-      const ui = injectProBars(
+      // Teleprompter state
+      ensureTeleprompter();
+      let tpRaf = null, tpSpeed = 0.75, tpFontIdx = 1, tpRunning = false;
+      const tpFonts = [22, 28, 34];
+
+      const ui = injectProUI(
         cfg,
         plat => { cfg.platform = plat; saveJSON(STORE_CFG, cfg); },
         topic => { if ($("topicInput")) { $("topicInput").value = topic; runGenerate(); } }
@@ -169,24 +209,21 @@
         topic: $("topicInput"), niche: $("nicheSelect"), tone: $("toneSelect"),
         aiMode: $("aiModeSelect"), voiceMode: $("voiceMode"), voice: $("edgeVoiceSelect"),
         rate: $("rateRange"), rateVal: $("rateVal"), gen: genBtn,
-        brain: ui.brain, head: ui.head, area: ui.area,
-        savedSec: $("savedSection"), savedList: $("savedList"), clearSaved: $("clearSavedBtn"),
         toast: $("hkToast"), cfgPanel: $("cfgPanel"), cfgToggle: $("cfgToggleBtn"),
-        cfgTts: $("cfgTtsUrl"), cfgKey: $("cfgAiKey"), cfgWeb: $("cfgUseWeb"), cfgSave: $("cfgSaveBtn"),
-        tp: $("hkTeleprompter"), tpText: $("hkTpText"), tpPlay: $("hkTpPlay"), tpClose: $("hkTpClose")
+        cfgTts: $("cfgTtsUrl"), cfgKey: $("cfgAiKey"), cfgWeb: $("cfgUseWeb"), cfgSave: $("cfgSaveBtn")
       };
 
       const toast = msg => {
-        if (!el.toast) return;
-        el.toast.textContent = msg;
-        el.toast.classList.add("show");
+        let t = el.toast;
+        if (!t) { t = document.createElement("div"); t.id = "hkToast"; t.className = "hk-toast"; document.body.appendChild(t); el.toast = t; }
+        t.textContent = msg; t.classList.add("show");
         clearTimeout(toast._t);
-        toast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+        toast._t = setTimeout(() => t.classList.remove("show"), 2600);
       };
 
       if (el.aiMode?.options.length) {
         el.aiMode.options[0].value = "auto_parallel";
-        el.aiMode.options[0].textContent = "Turbo Paralel AI (Otomatis)";
+        el.aiMode.options[0].textContent = "Turbo Paralel AI v5 (Otomatis)";
         el.aiMode.value = cfg.aiProvider === "local" ? "local" : "auto_parallel";
       }
       if (el.cfgTts) el.cfgTts.value = cfg.ttsUrl;
@@ -197,38 +234,108 @@
       loadVoices();
       if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = loadVoices;
 
-      setStatus("ok", "Engine Siap v4.0 • Turbo Multi-AI + GPU/CPU Aktif");
+      setStatus("ok", "Engine Siap v5.0 • Hybrid Parallel AI + Viral Predictor");
 
-      // === History Smooth Running Text ===
+      // === Teleprompter Controller (Smooth rAF) ===
+      function stopTP() {
+        tpRunning = false;
+        if (tpRaf) { cancelAnimationFrame(tpRaf); tpRaf = null; }
+        if ($("hkTpPlayBtn")) $("hkTpPlayBtn").textContent = "▶ Mulai Gulir";
+      }
+      function stepTP() {
+        if (!tpRunning) return;
+        const sc = $("hkTpScroll");
+        if (sc) sc.scrollTop += tpSpeed;
+        tpRaf = requestAnimationFrame(stepTP);
+      }
+      function openTP(text) {
+        stopTP();
+        const modal = $("hkTpModal"), sc = $("hkTpScroll");
+        if (!modal || !sc) return;
+        sc.textContent = text;
+        sc.scrollTop = 0;
+        sc.style.fontSize = tpFonts[tpFontIdx] + "px";
+        modal.classList.add("open");
+        document.body.style.overflow = "hidden";
+      }
+      $("hkTpPlayBtn").onclick = () => {
+        if (tpRunning) return stopTP();
+        tpRunning = true;
+        $("hkTpPlayBtn").textContent = "⏸ Jeda";
+        tpRaf = requestAnimationFrame(stepTP);
+      };
+      $("hkTpSlowBtn").onclick = () => {
+        tpSpeed = Math.max(0.3, +(tpSpeed - 0.25).toFixed(2));
+        $("hkTpSpdLbl").textContent = `Speed: ${tpSpeed}x`;
+      };
+      $("hkTpFastBtn").onclick = () => {
+        tpSpeed = Math.min(2.5, +(tpSpeed + 0.25).toFixed(2));
+        $("hkTpSpdLbl").textContent = `Speed: ${tpSpeed}x`;
+      };
+      $("hkTpFontBtn").onclick = () => {
+        tpFontIdx = (tpFontIdx + 1) % tpFonts.length;
+        $("hkTpScroll").style.fontSize = tpFonts[tpFontIdx] + "px";
+      };
+      $("hkTpMirrorBtn").onclick = () => $("hkTpScroll").classList.toggle("mirror");
+      $("hkTpCloseBtn").onclick = () => {
+        stopTP();
+        $("hkTpModal").classList.remove("open");
+        document.body.style.overflow = "";
+      };
+
+      // === History Ticker ===
       function renderHistoryTicker() {
         const box = $("hkTickerBox"), track = $("hkTickerTrack");
         if (!box || !track) return;
         const list = loadJSON(STORE_HIST, []);
         if (!list.length) { box.style.display = "none"; track.dataset.scroll = "0"; return; }
         box.style.display = "block";
-        const buildRow = () => list.map(h => {
-          const safeTopic = String(h.topic || "").replace(/"/g, "&quot;");
-          const shortHook = String(h.hook || "").slice(0, 52);
-          return `<span class="hk-tick-item" data-topic="${safeTopic}"><b>${h.score}/100</b> ${shortHook}...</span>`;
+        const row = list.map(h => {
+          const safe = String(h.topic || "").replace(/"/g, "&quot;");
+          return `<span class="hk-tick-item" data-topic="${safe}"><b>${h.score}/100</b> ${String(h.hook || "").slice(0, 50)}...</span>`;
         }).join("");
-        const row = buildRow();
-        // Gandakan track untuk loop tak terputus (seamless marquee)
         track.innerHTML = row + row;
         track.dataset.scroll = "1";
       }
-
-      function pushHistory(topic, firstHook, score) {
+      function pushHistory(topic, hook, score) {
         const list = loadJSON(STORE_HIST, []).filter(x => x.topic.toLowerCase() !== topic.toLowerCase());
-        list.unshift({ topic, hook: firstHook, score, at: Date.now() });
+        list.unshift({ topic, hook, score, at: Date.now() });
         saveJSON(STORE_HIST, list.slice(0, 14));
         renderHistoryTicker();
       }
+      if ($("hkClearHist")) $("hkClearHist").onclick = () => { localStorage.removeItem(STORE_HIST); renderHistoryTicker(); toast("Riwayat dibersihkan."); };
 
-      if ($("hkClearHist")) $("hkClearHist").onclick = () => {
-        localStorage.removeItem(STORE_HIST);
-        renderHistoryTicker();
-        toast("Riwayat lokal dibersihkan.");
-      };
+      // === Favorites (Auto-Visible di Atas Iklan) ===
+      function getFavs() { return loadJSON(STORE_FAV, []); }
+      function renderFavs() {
+        const list = getFavs();
+        ui.favBox.style.display = list.length ? "block" : "none";
+        ui.favCount.textContent = list.length;
+        ui.favList.innerHTML = "";
+        list.forEach((txt, idx) => {
+          const row = document.createElement("div"); row.className = "hk-saved-row";
+          const sp = document.createElement("span"); sp.textContent = txt;
+          const bx = document.createElement("div"); bx.style.cssText = "display:flex;gap:5px;flex-shrink:0;";
+          const tp = document.createElement("button"); tp.className = "hk-chip"; tp.textContent = "🎥";
+          tp.onclick = () => openTP(txt);
+          const cp = document.createElement("button"); cp.className = "hk-chip"; cp.textContent = "Salin";
+          cp.onclick = () => { navigator.clipboard?.writeText(txt); toast("Favorit disalin!"); };
+          const dl = document.createElement("button"); dl.className = "hk-chip"; dl.textContent = "×";
+          dl.onclick = () => { saveJSON(STORE_FAV, getFavs().filter((_, k) => k !== idx)); renderFavs(); syncStarButtons(); };
+          bx.append(tp, cp, dl); row.append(sp, bx); ui.favList.appendChild(row);
+        });
+      }
+      function syncStarButtons() {
+        const favs = new Set(getFavs());
+        hooks.forEach((h, i) => {
+          const b = ui.area.querySelector(`button[data-a="save"][data-i="${i}"]`);
+          if (!b) return;
+          const on = favs.has(h.text.trim());
+          b.classList.toggle("saved", on);
+          b.textContent = on ? "★ Tersimpan" : "★ Simpan";
+        });
+      }
+      ui.favClear.onclick = () => { localStorage.removeItem(STORE_FAV); renderFavs(); syncStarButtons(); toast("Semua favorit dihapus."); };
 
       // === Audio TTS ===
       function stopAudio() {
@@ -238,7 +345,6 @@
         document.querySelectorAll(".hk-btn-play.active").forEach(b => { b.classList.remove("active"); b.textContent = "▶ Putar"; });
         activeIdx = null;
       }
-
       async function fetchEdgeAudio(text, voice, rateNum) {
         const pct = Math.round((rateNum - 1) * 100);
         const rateStr = `${pct >= 0 ? "+" : ""}${pct}%`;
@@ -256,7 +362,6 @@
         }
         throw new Error("Server TTS sibuk");
       }
-
       async function playHook(i, btn) {
         if (activeIdx === i) return stopAudio();
         stopAudio();
@@ -275,12 +380,10 @@
             const au = $("au-" + i), dl = $("dl-" + i);
             if (au) { au.src = url; au.style.display = "block"; activeAudio = au; au.onended = stopAudio; await au.play(); }
             if (dl) { dl.href = url; dl.download = `hook-${i + 1}.mp3`; dl.style.display = "inline-block"; }
-            btn.textContent = "■ Stop";
-            toast("MP3 Edge-TTS siap!");
+            btn.textContent = "■ Stop"; toast("MP3 Edge-TTS siap!");
             return;
           } catch { toast("Edge-TTS sibuk — otomatis pakai Browser TTS."); stopAudio(); }
         }
-
         if (!("speechSynthesis" in window)) return toast("Browser tidak mendukung TTS.");
         const u = new SpeechSynthesisUtterance(spoken);
         u.lang = "id-ID"; u.rate = rate;
@@ -296,22 +399,25 @@
         const srt = DB.buildSRT(hooks[i].text, parseFloat(el.rate?.value || "1.1"));
         const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `subtitle-hook-${i + 1}.srt`;
-        a.click();
+        a.href = URL.createObjectURL(blob); a.download = `subtitle-hook-${i + 1}.srt`; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
         toast("File .SRT siap impor ke CapCut!");
       }
 
       function updateMeta(i) {
-        const m = DB.scoreHook(hooks[i].text, parseFloat(el.rate?.value || "1.1"));
+        const m = DB.predictViral(hooks[i].text, parseFloat(el.rate?.value || "1.1"), lastInfo);
         if ($("m-" + i)) { $("m-" + i).className = "hk-meter " + m.cls; $("m-" + i).textContent = m.label; }
         if ($("s-" + i)) $("s-" + i).textContent = `Viral ${m.score}/100`;
+        if ($("vp-" + i)) $("vp-" + i).innerHTML =
+          `<span>📈 Prediksi Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span>` +
+          `<div class="hk-vbar"><i style="width:${m.score}%"></i></div>`;
       }
 
       function renderAll(res) {
-        el.brain.style.display = "block";
-        el.brain.innerHTML = `
+        lastInfo = res.info;
+        const tags = res.hashtags || DB.buildHashtags(res.info);
+        ui.brain.style.display = "block";
+        ui.brain.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <strong style="font-size:.8rem;color:#67e8f9;">⚡ ${res.engine} (${res.elapsed || "fast"})</strong>
             <span class="hk-chip" style="cursor:default;">${res.info.platform.name} • ${(res.info.niche || "umum").toUpperCase()}</span>
@@ -322,16 +428,26 @@
             <div class="hk-stat"><span>Pemicu Emosi</span><strong>${res.info.emotion}</strong></div>
             <div class="hk-stat"><span>Sudut Pandang</span><strong>${res.info.angle}</strong></div>
           </div>
-          ${res.webFact ? `<div style="margin-top:7px;font-size:.73rem;color:#94a3b8;">🌐 <b>Riset Web Terverifikasi:</b> ${res.webFact}</div>` : ""}
+          ${res.webFact ? `<div style="margin-top:7px;font-size:.73rem;color:#94a3b8;">🌐 <b>Riset Web:</b> ${res.webFact}</div>` : ""}
+          <div class="hk-tags-wrap" id="hkAllTags">
+            ${tags.map(t => `<span class="hk-tag-pill">${t}</span>`).join("")}
+            <button type="button" id="hkCopyTags" class="hk-chip" style="padding:2px 9px;font-size:.7rem;">Salin 10 Hashtag</button>
+          </div>
         `;
+        if ($("hkCopyTags")) $("hkCopyTags").onclick = () => {
+          navigator.clipboard?.writeText(tags.join(" "));
+          toast("10 Hashtag relevan disalin!");
+        };
 
         const rate = parseFloat(el.rate?.value || "1.1");
+        const favSet = new Set(getFavs());
         const frag = document.createDocumentFragment();
-        el.head.style.display = "flex";
-        el.area.innerHTML = "";
+        ui.head.style.display = "flex";
+        ui.area.innerHTML = "";
 
         hooks.forEach((item, i) => {
-          const m = DB.scoreHook(item.text, rate);
+          const m = DB.predictViral(item.text, rate, lastInfo);
+          const isFav = favSet.has(item.text.trim());
           const card = document.createElement("div");
           card.className = "hk-card";
           card.style.contentVisibility = "visible";
@@ -342,6 +458,10 @@
                 <span class="hk-score" id="s-${i}">Viral ${m.score}/100</span>
                 <span class="hk-meter ${m.cls}" id="m-${i}">${m.label}</span>
               </div>
+            </div>
+            <div class="hk-vpred" id="vp-${i}">
+              <span>📈 Prediksi Retensi: <b>Dtk1 ${m.ret.d1}%</b> → <b>Dtk2 ${m.ret.d2}%</b> → <b>Dtk3 ${m.ret.d3}%</b></span>
+              <div class="hk-vbar"><i style="width:${m.score}%"></i></div>
             </div>
             <textarea class="hk-editor" id="ed-${i}" aria-label="Edit hook"></textarea>
             <div class="hk-cue"><strong>Intonasi:</strong> ${item.intonation}<br><strong>Visual 3 Detik:</strong> ${item.visual}</div>
@@ -354,81 +474,46 @@
               <button type="button" class="hk-btn" data-a="tp" data-i="${i}">🎥 Prompter</button>
               <button type="button" class="hk-btn" data-a="copy" data-i="${i}">Salin</button>
               <button type="button" class="hk-btn" data-a="studio" data-i="${i}">Studio TTS ↗</button>
-              <button type="button" class="hk-btn" data-a="save" data-i="${i}">★</button>
+              <button type="button" class="hk-btn${isFav ? " saved" : ""}" data-a="save" data-i="${i}">${isFav ? "★ Tersimpan" : "★ Simpan"}</button>
             </div>
             <audio class="hk-audio" id="au-${i}" controls></audio>
           `;
           const ed = card.querySelector("#ed-" + i);
           ed.value = item.text;
-          ed.addEventListener("input", () => { hooks[i].text = ed.value; updateMeta(i); });
+          ed.addEventListener("input", () => { hooks[i].text = ed.value; updateMeta(i); syncStarButtons(); });
           card.querySelector("#sc-" + i).textContent = item.script;
           frag.appendChild(card);
         });
-        el.area.appendChild(frag);
+        ui.area.appendChild(frag);
       }
 
       async function runGenerate() {
         const raw = (el.topic?.value || "").trim();
-        if (!raw) { toast("Masukkan topik atau ide kasar dulu!"); el.topic?.focus(); return; }
+        if (!raw) { toast("Masukkan topik atau ide konten dulu!"); el.topic?.focus(); return; }
         if (isBusy) return toast("AI masih memproses...");
         const now = Date.now();
-        if (now - lastRunAt < 3000) return toast("Anti-spam: tunggu 3 detik.");
+        if (now - lastRunAt < 2500) return toast("Anti-spam: tunggu sebentar.");
 
-        isBusy = true; lastRunAt = now;
-        stopAudio();
-        blobUrls.forEach(u => URL.revokeObjectURL(u));
-        blobUrls = [];
+        isBusy = true; lastRunAt = now; stopAudio();
+        blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = [];
 
         if (el.aiMode) { cfg.aiProvider = el.aiMode.value; saveJSON(STORE_CFG, cfg); }
         el.gen.disabled = true;
-        el.gen.textContent = "⏳ Turbo Multi-AI Menganalisis Intent & Meracik Hook...";
+        el.gen.textContent = "⏳ Multi-AI Paralel + Viral Predictor Bekerja...";
 
         try {
           const res = await AI.generate(raw, el.niche?.value || "umum", el.tone?.value || "santai", cfg.platform, cfg);
           hooks = res.hooks;
           renderAll(res);
-          const topScore = DB.scoreHook(hooks[0].text, parseFloat(el.rate?.value || "1.1")).score;
+          const topScore = DB.predictViral(hooks[0].text, parseFloat(el.rate?.value || "1.1"), res.info).score;
           pushHistory(raw, hooks[0].text, topScore);
-          toast(res.fromCache ? "Hasil instan dari cache!" : `5 Hook siap dalam ${res.elapsed}!`);
-          el.brain.scrollIntoView({ behavior: "smooth", block: "start" });
+          toast(res.fromCache ? "Hasil instan dari cache!" : `5 Hook siap (${res.elapsed}) • Skor puncak ${topScore}/100!`);
+          ui.brain.scrollIntoView({ behavior: "smooth", block: "start" });
         } finally {
-          isBusy = false;
-          el.gen.disabled = false;
+          isBusy = false; el.gen.disabled = false;
           el.gen.textContent = "⚡ Buat 5 Hook Psikologis + Skrip";
         }
       }
-
-      function renderFavs() {
-        if (!el.savedSec || !el.savedList) return;
-        const list = loadJSON(STORE_FAV, []);
-        el.savedSec.style.display = list.length ? "block" : "none";
-        el.savedList.innerHTML = "";
-        list.forEach((txt, idx) => {
-          const row = document.createElement("div"); row.className = "hk-saved-row";
-          const sp = document.createElement("span"); sp.textContent = txt;
-          const bx = document.createElement("div"); bx.style.cssText = "display:flex;gap:5px;flex-shrink:0;";
-          const cp = document.createElement("button"); cp.className = "hk-chip"; cp.textContent = "Salin";
-          cp.onclick = () => { navigator.clipboard?.writeText(txt); toast("Favorit disalin!"); };
-          const dl = document.createElement("button"); dl.className = "hk-chip"; dl.textContent = "×";
-          dl.onclick = () => { saveJSON(STORE_FAV, loadJSON(STORE_FAV, []).filter((_, k) => k !== idx)); renderFavs(); };
-          bx.append(cp, dl); row.append(sp, bx); el.savedList.appendChild(row);
-        });
-      }
-
-      function openTP(text) {
-        if (!el.tp || !el.tpText) return;
-        el.tpText.textContent = text; el.tpText.scrollTop = 0;
-        el.tp.style.display = "flex"; el.tp.classList.add("open");
-      }
-      if (el.tpPlay) el.tpPlay.onclick = () => {
-        if (tpTimer) { clearInterval(tpTimer); tpTimer = null; el.tpPlay.textContent = "▶ Mulai Gulir"; return; }
-        el.tpPlay.textContent = "⏸ Jeda";
-        tpTimer = setInterval(() => { el.tpText.scrollTop += 1; }, 28);
-      };
-      if (el.tpClose) el.tpClose.onclick = () => {
-        if (tpTimer) { clearInterval(tpTimer); tpTimer = null; if (el.tpPlay) el.tpPlay.textContent = "▶ Mulai Gulir"; }
-        el.tp.classList.remove("open"); el.tp.style.display = "none";
-      };
 
       el.gen.onclick = runGenerate;
       if (el.topic) el.topic.onkeydown = e => { if (e.key === "Enter") runGenerate(); };
@@ -451,11 +536,9 @@
         if (el.cfgPanel) el.cfgPanel.style.display = "none";
         toast("Pengaturan tersimpan!");
       };
-      el.area.onclick = e => {
-        const b = e.target.closest("[data-a]");
-        if (!b) return;
-        const i = +b.dataset.i, a = b.dataset.a, it = hooks[i];
-        if (!it) return;
+      ui.area.onclick = e => {
+        const b = e.target.closest("[data-a]"); if (!b) return;
+        const i = +b.dataset.i, a = b.dataset.a, it = hooks[i]; if (!it) return;
         if (a === "play") playHook(i, b);
         else if (a === "srt") downloadSRT(i);
         else if (a === "script") $("sc-" + i)?.classList.toggle("open");
@@ -463,13 +546,19 @@
         else if (a === "copy") { navigator.clipboard?.writeText(it.text); toast("Hook disalin!"); }
         else if (a === "studio") window.open(`${cfg.ttsStudio}?text=${encodeURIComponent(it.text)}`, "_blank");
         else if (a === "save") {
-          const list = loadJSON(STORE_FAV, []);
-          if (list.includes(it.text)) return toast("Sudah ada di favorit.");
-          list.unshift(it.text); saveJSON(STORE_FAV, list.slice(0, 25));
-          renderFavs(); toast("Disimpan ke favorit!");
+          const cleanTxt = it.text.trim();
+          let list = getFavs();
+          if (list.includes(cleanTxt)) {
+            list = list.filter(x => x !== cleanTxt);
+            toast("Dihapus dari favorit.");
+          } else {
+            list.unshift(cleanTxt);
+            toast("Disimpan ke ★ Favorit di bawah!");
+          }
+          saveJSON(STORE_FAV, list.slice(0, 30));
+          renderFavs(); syncStarButtons();
         }
       };
-      if (el.clearSaved) el.clearSaved.onclick = () => { localStorage.removeItem(STORE_FAV); renderFavs(); toast("Favorit dibersihkan."); };
 
       renderFavs();
       renderHistoryTicker();
