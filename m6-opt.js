@@ -1,11 +1,10 @@
 window.GS = window.GS || {};
 window.GS.OPT = {
-  // [pola, pengganti aman, alasan, khusus platform (opsional)]
   rules: [
     [/\b(jual|beli|suntik|tambah)\s*(followers?|likers?|likes?|views?)\b/gi, "naikin interaksi akun", "rawan limit jangkauan"],
     [/\b(klik\s*)?(link\s*di\s*bio|cek\s*bio)\b/gi, "cek info di profil", "arahan keluar platform"],
     [/\b(transfer|chat|hubungi|nomor|no\.?)\s*(wa|whatsapp)\b/gi, "tanya lewat pesan langsung", "kontak eksternal"],
-    [/\b(follow\s*balik|follback|f4f|l4l|like\s*dan\s*follow)\b/gi, "simpan biar gak kelewatan", "terdeteksi pancingan spam"],
+    [/\b(follow\s*balik|follback|f4f|l4l|like\s*dan\s*follow)\b/gi, "simpan biar gak kelewatan", "pancingan spam"],
     [/\b(dijamin\s*100%|pasti\s*sembuh|obat\s*kuat|tanpa\s*efek\s*samping)\b/gi, "hasilnya terasa bertahap", "klaim berlebihan"],
     [/\b(murah\s*banget|paling\s*murah|termurah\s*se-?indonesia)\b/gi, "harganya ramah di kantong", "klaim harga sensitif"],
     [/\b(giveaway|bagi-?bagi\s*(uang|duit|saldo))\b/gi, "apresiasi spesial penonton", "rawan filter spam"],
@@ -37,25 +36,12 @@ window.GS.OPT = {
     if (document.getElementById("hkOptCss")) return;
     const s = document.createElement("style");
     s.id = "hkOptCss";
-    s.textContent = [
-      ".hk-radar{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:9px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.42);font-size:.72rem;color:#fecaca}",
-      ".hk-radar.on{display:flex}",
-      ".hk-radar-btn{padding:4px 10px;border-radius:999px;border:1px solid #34d399;background:rgba(16,185,129,.22);color:#6ee7b7;font-size:.71rem;font-weight:700;cursor:pointer;flex-shrink:0}",
-      ".hk-btn-boost{background:rgba(168,85,247,.18)!important;border-color:rgba(192,132,252,.5)!important;color:#e9d5ff!important}"
-    ].join("");
+    s.textContent = ".hk-radar{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;border-radius:9px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.42);font-size:.72rem;color:#fecaca}.hk-radar.on{display:flex}.hk-radar-btn{padding:4px 10px;border-radius:999px;border:1px solid #34d399;background:rgba(16,185,129,.22);color:#6ee7b7;font-size:.71rem;font-weight:700;cursor:pointer;flex-shrink:0}.hk-btn-boost{background:rgba(168,85,247,.18)!important;border-color:rgba(192,132,252,.5)!important;color:#e9d5ff!important}";
     document.head.appendChild(s);
   },
 
-  // Sinkronkan daftar kata rawan ke mesin skor m2-viral.js
-  syncRisk() {
-    if (!window.GS.VR) return;
-    const src = this.rules.filter(r => !r[3]).map(r => r[0].source).join("|");
-    window.GS.VR.riskWords = new RegExp(src, "i");
-  },
-
   scan(text, plat = "tiktok") {
-    const raw = String(text || "");
-    const hits = [];
+    const raw = String(text || ""), hits = [];
     for (const [re, rep, reason, pOnly] of this.rules) {
       if (pOnly && pOnly !== plat) continue;
       re.lastIndex = 0;
@@ -66,62 +52,62 @@ window.GS.OPT = {
   },
 
   sanitize(text, plat = "tiktok") {
-    let out = String(text || "");
-    let count = 0;
+    let out = String(text || ""), count = 0;
     for (const [re, rep, , pOnly] of this.rules) {
       if (pOnly && pOnly !== plat) continue;
       re.lastIndex = 0;
-      if (re.test(out)) {
-        re.lastIndex = 0;
-        out = out.replace(re, rep);
-        count++;
-      }
+      if (re.test(out)) { re.lastIndex = 0; out = out.replace(re, rep); count++; }
     }
     out = out.replace(/\s+/g, " ").trim();
     if (out) out = out[0].toUpperCase() + out.slice(1);
     return { text: out, count };
   },
 
+  // Pemotongan halus di batas kalimat/klausa agar tidak pernah gantung
+  smartTrim(str, maxW = 13) {
+    const words = str.split(/\s+/).filter(Boolean);
+    if (words.length <= maxW) return str;
+    // Cek apakah kalimat pertama sudah utuh (7-13 kata)
+    const sent = str.match(/^[^.!?]+[.!?]/);
+    if (sent) {
+      const sw = sent[0].trim().split(/\s+/).length;
+      if (sw >= 7 && sw <= maxW) return sent[0].trim();
+    }
+    // Potong di koma/dash terdekat sebelum batas kata
+    let cut = words.slice(0, maxW).join(" ");
+    const pIdx = Math.max(cut.lastIndexOf(","), cut.lastIndexOf("—"));
+    if (pIdx > cut.length * 0.6) cut = cut.slice(0, pIdx);
+    // Bersihkan kata sambung gantung di ujung
+    return cut.replace(/(\s+(di|ke|dari|yang|dan|atau|tapi|padahal|karena|ini|itu|soal|untuk|buat|biar|dengan))+$/i, "").replace(/[,;:\-–—]+$/, "").trim();
+  },
+
   boost(text, rate = 1.1, info = null, plat = "tiktok") {
     const VR = window.GS.VR;
-    const before = VR ? VR.predict(text, rate, info).score : 70;
+    const before = VR ? VR.predict(text, rate, info, plat).score : 70;
     const hadRisk = this.scan(text, plat).length > 0;
 
-    // 1. Bersihkan kata rawan limit dulu
     let t = this.sanitize(text, plat).text;
-    // 2. Ganti klise & buang salam lemah
     for (const [re, rep] of this.cliches) t = t.replace(re, rep);
     for (const [re, rep] of this.fillers) t = t.replace(re, rep);
     t = t.replace(/\s+([,!?.])/g, "$1").replace(/\s+/g, " ").trim();
 
-    // 3. Perkuat 3 kata pembuka jika masih datar
     const first3 = t.split(/\s+/).slice(0, 3).join(" ").toLowerCase();
     if (VR?.hookOpen && !VR.hookOpen.test(first3) && t) {
       const pre = info?.vibe === "sensory_vlog" ? "Jujur, " : "Ternyata 1 trik ";
       t = pre + t[0].toLowerCase() + t.slice(1);
     }
-
-    // 4. Sisipkan ketegangan/angka ringan jika terlalu polos
     if (!/\d+/.test(t) && t.split(/\s+/).length <= 11) {
-      t = t.replace(/\b(cara|trik|langkah|hal|kesalahan|kebiasaan)\b/i, "1 $1");
+      t = t.replace(/\b(cara|trik|langkah|hal|kesalahan|kebiasaan|pola)\b/i, "1 $1");
     }
 
-    // 5. Pangkas halus agar masuk Golden Window (maks 13 kata)
-    const words = t.split(/\s+/).filter(Boolean);
-    if (words.length > 13) {
-      t = words.slice(0, 13).join(" ").replace(/[,;:\-–—]+$/, "");
-    }
+    t = this.smartTrim(t, 13);
     if (t && !/[!?]$/.test(t)) t += /\b(kenapa|gimana|apa|pernah)\b/i.test(t) ? "?" : "!";
     if (t) t = t[0].toUpperCase() + t.slice(1);
 
-    const after = VR ? VR.predict(t, rate, info).score : before + 10;
-    // Jangan pernah menurunkan skor kecuali memang membersihkan kata rawan limit
-    if (!hadRisk && after < before) {
-      return { changed: false, text, before, after: before };
-    }
+    const after = VR ? VR.predict(t, rate, info, plat).score : before + 10;
+    if (!hadRisk && after < before) return { changed: false, text, before, after: before };
     return { changed: t !== text, text: t, before, after, secured: hadRisk };
   }
 };
 window.GS.OPT.injectCSS();
-window.GS.OPT.syncRisk();
 // === AKHIR FILE ===
