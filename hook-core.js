@@ -1,13 +1,13 @@
 (() => {
   "use strict";
 
-  const STORE_CFG = "giing_hook_cfg_v2";
+  const STORE_CFG = "giing_hook_cfg_v3";
   const STORE_FAV = "giing_hook_fav_v2";
   const DEFAULT_CFG = {
     ttsUrl: "https://e-tts-giing.vercel.app/api/tts",
     ttsBackup: "https://qebr-giing.vercel.app/api/tts",
     ttsStudio: "https://giing.mobie.in/text-to-speech",
-    aiProvider: "pollinations",
+    aiProvider: "auto_parallel",
     aiKey: "",
     useWeb: true
   };
@@ -18,35 +18,57 @@
     if (d) d.className = "hk-dot " + cls;
     if (t) t.textContent = msg;
   };
-
   const loadCfg = () => {
     try { return { ...DEFAULT_CFG, ...JSON.parse(localStorage.getItem(STORE_CFG) || "{}") }; }
     catch { return { ...DEFAULT_CFG }; }
   };
   const saveCfg = c => { try { localStorage.setItem(STORE_CFG, JSON.stringify(c)); } catch {} };
 
+  // Pastikan wadah hasil PASTI ada tepat di bawah tombol Generate (di atas iklan XtGem)
+  function ensureMountPoint(genBtn) {
+    const hostPanel = genBtn.closest(".hk-panel") || genBtn.parentElement;
+    let mount = $("hkMountPoint");
+    if (!mount) {
+      mount = document.createElement("div");
+      mount.id = "hkMountPoint";
+      mount.style.marginTop = "14px";
+      hostPanel.insertAdjacentElement("afterend", mount);
+    }
+    if (!$("hkBrainLive")) {
+      mount.innerHTML =
+        '<div id="hkBrainLive" class="hk-brain" style="display:none;"></div>' +
+        '<div id="hkHeadLive" class="hk-status-bar" style="display:none;"><span>Tap teks untuk edit • Klik <b>Skrip</b> untuk isi+CTA • <b>Prompter</b> untuk rekam</span></div>' +
+        '<div id="hkAreaLive"></div>';
+    }
+    // Sembunyikan wadah lama di Blok 4 jika masih ada agar tidak dobel
+    const oldBrain = $("brainBox"), oldHead = $("resultsHead"), oldArea = $("resultsArea");
+    if (oldBrain) oldBrain.style.display = "none";
+    if (oldHead) oldHead.style.display = "none";
+    if (oldArea) oldArea.innerHTML = "";
+
+    return { brain: $("hkBrainLive"), head: $("hkHeadLive"), area: $("hkAreaLive") };
+  }
+
   function init() {
     try {
       const DB = window.HOOK_DB;
       const AI = window.HOOK_AI;
-      if (!DB || typeof DB.analyzeTopic !== "function") {
-        return setStatus("err", "hook-data.js versi lama — update di GitHub!");
-      }
-      if (!AI || typeof AI.generate !== "function") {
-        return setStatus("err", "hook-ai.js belum ditemukan di GitHub!");
-      }
-      if (!$("generateBtn")) {
-        return setStatus("err", "Tombol #generateBtn tidak ditemukan di Blok 3.");
-      }
+      const genBtn = $("generateBtn");
 
+      if (!DB || typeof DB.analyzeTopic !== "function") return setStatus("err", "hook-data.js belum update.");
+      if (!AI || typeof AI.generate !== "function") return setStatus("err", "hook-ai.js belum update.");
+      if (!genBtn) return setStatus("err", "Tombol #generateBtn tidak ditemukan.");
+
+      const ui = ensureMountPoint(genBtn);
       let cfg = loadCfg();
-      let hooks = [], activeAudio = null, activeIdx = null, voices = [], blobUrls = [], tpTimer = null;
+      let hooks = [], activeAudio = null, activeIdx = null, voices = [], blobUrls = [];
+      let tpTimer = null, isBusy = false, lastRunAt = 0;
 
       const el = {
         topic: $("topicInput"), niche: $("nicheSelect"), tone: $("toneSelect"),
         aiMode: $("aiModeSelect"), voiceMode: $("voiceMode"), voice: $("edgeVoiceSelect"),
-        rate: $("rateRange"), rateVal: $("rateVal"), gen: $("generateBtn"),
-        brain: $("brainBox"), head: $("resultsHead"), area: $("resultsArea"),
+        rate: $("rateRange"), rateVal: $("rateVal"), gen: genBtn,
+        brain: ui.brain, head: ui.head, area: ui.area,
         savedSec: $("savedSection"), savedList: $("savedList"), clearSaved: $("clearSavedBtn"),
         toast: $("hkToast"), cfgPanel: $("cfgPanel"), cfgToggle: $("cfgToggleBtn"),
         cfgTts: $("cfgTtsUrl"), cfgKey: $("cfgAiKey"), cfgWeb: $("cfgUseWeb"), cfgSave: $("cfgSaveBtn"),
@@ -61,7 +83,12 @@
         toast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
       };
 
-      if (el.aiMode) el.aiMode.value = cfg.aiProvider;
+      // Update label pilihan Otak AI agar sesuai mode Paralel
+      if (el.aiMode && el.aiMode.options.length) {
+        el.aiMode.options[0].value = "auto_parallel";
+        el.aiMode.options[0].textContent = "Kolaborasi Paralel AI (Otomatis)";
+        el.aiMode.value = cfg.aiProvider === "local" ? "local" : "auto_parallel";
+      }
       if (el.cfgTts) el.cfgTts.value = cfg.ttsUrl;
       if (el.cfgKey) el.cfgKey.value = cfg.aiKey;
       if (el.cfgWeb) el.cfgWeb.checked = !!cfg.useWeb;
@@ -70,7 +97,7 @@
       loadVoices();
       if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = loadVoices;
 
-      setStatus("ok", "Engine Siap v2.1 • Hybrid AI + Edge-TTS Aktif");
+      setStatus("ok", "Engine Siap v3.0 • Multi-AI Paralel + Edge-TTS Aktif");
 
       function stopAudio() {
         if ("speechSynthesis" in window) speechSynthesis.cancel();
@@ -101,7 +128,7 @@
             if (r2.ok && /audio|octet/i.test(r2.headers.get("content-type") || "")) return await r2.blob();
           } catch {}
         }
-        throw new Error("Server Edge-TTS tidak merespons audio");
+        throw new Error("Server TTS sibuk");
       }
 
       async function playHook(i, btn) {
@@ -126,10 +153,10 @@
             if (au) { au.src = url; au.style.display = "block"; activeAudio = au; au.onended = stopAudio; await au.play(); }
             if (dl) { dl.href = url; dl.download = `hook-${i + 1}.mp3`; dl.style.display = "inline-block"; }
             btn.textContent = "■ Stop";
-            toast("Suara Neural Edge-TTS siap + MP3 bisa diunduh!");
+            toast("Audio Neural Edge-TTS siap + MP3 bisa diunduh!");
             return;
           } catch {
-            toast("API Edge-TTS sibuk — dialihkan ke Browser TTS.");
+            toast("Server Edge-TTS sibuk — otomatis pakai Browser TTS.");
             stopAudio();
           }
         }
@@ -155,34 +182,33 @@
       }
 
       function renderAll(res) {
-        if (el.brain) {
-          el.brain.style.display = "block";
-          el.brain.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:.84rem;color:#67e8f9;">⚡ Penalaran AI: ${res.engine}</strong>
-              <span class="hk-chip" style="cursor:default;">Niche: ${res.info.niche.toUpperCase()}</span>
-            </div>
-            <div class="hk-brain-grid">
-              <div class="hk-stat"><span>Target Audiens</span><strong>${res.info.audience}</strong></div>
-              <div class="hk-stat"><span>Pemicu Emosi</span><strong>${res.info.emotion}</strong></div>
-              <div class="hk-stat"><span>Sudut Pandang</span><strong>${res.info.angle}</strong></div>
-            </div>
-            ${res.webFact ? `<div style="margin-top:8px;font-size:.74rem;color:#94a3b8;">🌐 <strong>Riset Web:</strong> ${res.webFact}</div>` : ""}
-          `;
-        }
+        el.brain.style.display = "block";
+        el.brain.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:.82rem;color:#67e8f9;">⚡ ${res.engine}</strong>
+            <span class="hk-chip" style="cursor:default;">Niche: ${(res.info.niche || "umum").toUpperCase()}</span>
+          </div>
+          <div class="hk-brain-grid">
+            <div class="hk-stat"><span>Target Audiens</span><strong>${res.info.audience}</strong></div>
+            <div class="hk-stat"><span>Pemicu Emosi</span><strong>${res.info.emotion}</strong></div>
+            <div class="hk-stat"><span>Sudut Pandang</span><strong>${res.info.angle}</strong></div>
+          </div>
+          ${res.webFact ? `<div style="margin-top:8px;font-size:.74rem;color:#94a3b8;">🌐 <strong>Riset Web:</strong> ${res.webFact}</div>` : ""}
+        `;
 
         const rate = parseFloat(el.rate?.value || "1.1");
         const frag = document.createDocumentFragment();
-        if (el.head) el.head.style.display = "flex";
+        el.head.style.display = "flex";
         el.area.innerHTML = "";
 
         hooks.forEach((item, i) => {
           const m = DB.scoreHook(item.text, rate);
-          const card = document.createElement("article");
+          const card = document.createElement("div");
           card.className = "hk-card";
+          card.style.contentVisibility = "visible";
           card.innerHTML = `
             <div class="hk-card-top">
-              <span class="hk-tag">${item.label}</span>
+              <span class="hk-tag">${item.label}${item.by ? ` • ${item.by}` : ""}</span>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <span class="hk-score" id="s-${i}">Viral ${m.score}/100</span>
                 <span class="hk-meter ${m.cls}" id="m-${i}">${m.label}</span>
@@ -214,22 +240,37 @@
       async function runGenerate() {
         const raw = (el.topic?.value || "").trim();
         if (!raw) { toast("Masukkan topik atau ide kasar dulu!"); el.topic?.focus(); return; }
+        if (isBusy) return toast("AI masih memproses, tunggu sebentar...");
+
+        const now = Date.now();
+        if (now - lastRunAt < 3500) {
+          return toast("Anti-spam: tunggu 3 detik sebelum generate lagi.");
+        }
+
+        isBusy = true;
+        lastRunAt = now;
         stopAudio();
         blobUrls.forEach(u => URL.revokeObjectURL(u));
         blobUrls = [];
 
         if (el.aiMode) { cfg.aiProvider = el.aiMode.value; saveCfg(cfg); }
         el.gen.disabled = true;
-        el.gen.textContent = "⏳ AI Sedang Menganalisis & Meracik 5 Hook...";
+        el.gen.textContent = "⏳ Multi-AI Sedang Berkolaborasi Paralel...";
+
         try {
           const res = await AI.generate(raw, el.niche?.value || "umum", el.tone?.value || "santai", cfg);
           hooks = res.hooks;
           renderAll(res);
-          toast("5 Hook Psikologis siap pakai!");
-          el.brain?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        } catch (err) {
-          toast("Kendala: " + err.message);
+          toast(res.fromCache ? "Hasil diambil instan dari cache!" : "5 Hook Psikologis siap dipakai!");
+          el.brain.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch {
+          // Jaring pengaman mutlak: mustahil kosong
+          const info = DB.analyzeTopic(raw, el.niche?.value || "umum");
+          hooks = DB.buildLocalPack(info, el.tone?.value || "santai", "");
+          renderAll({ engine: "Mode Darurat Lokal (Anti-Error)", info: { ...info, angle: info.problem }, webFact: "", hooks });
+          toast("5 Hook siap (Mode Lokal).");
         } finally {
+          isBusy = false;
           el.gen.disabled = false;
           el.gen.textContent = "⚡ Buat 5 Hook Psikologis + Skrip";
         }
@@ -292,9 +333,9 @@
         cfg.useWeb = !!el.cfgWeb?.checked;
         saveCfg(cfg);
         if (el.cfgPanel) el.cfgPanel.style.display = "none";
-        toast("Konfigurasi API TTS & AI tersimpan!");
+        toast("Pengaturan tersimpan!");
       };
-      if (el.area) el.area.onclick = e => {
+      el.area.onclick = e => {
         const b = e.target.closest("[data-a]");
         if (!b) return;
         const i = +b.dataset.i, a = b.dataset.a, it = hooks[i];
