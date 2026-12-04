@@ -1,14 +1,13 @@
 window.GS = window.GS || {};
 window.GS.VR = {
-  // Kata pemicu emosi/aksi & kata ketegangan tengah kalimat
-  hookOpen: /^(stop|jangan|kenapa|ternyata|jujur|pov|pantesan|rahasia|cuma|hanya|awalnya|kirain|siapa|hati-hati|ini|bukan|fakta|pernah|serius|baru|bayangin|\d+)/i,
+  hookOpen: /^(stop|jangan|kenapa|ternyata|jujur|pov|pantesan|rahasia|cuma|hanya|awalnya|kirain|siapa|hati-hati|ini|bukan|fakta|pernah|serius|baru|bayangin|ubah|cek|masih|\d+)/i,
   weakOpen: /^(halo|hai|assalam|selamat|oke|kali ini|di video|hari ini|nah guys|jadi gini)/i,
-  tension: /(tapi|padahal|ternyata|bukan|tanpa|malah|justru|cuma|sebelum|alasannya|sampai|gara-gara|ketika)/i,
+  tension: /(tapi|padahal|ternyata|bukan|tanpa|malah|justru|cuma|sebelum|alasannya|sampai|gara-gara|ketika|biar)/i,
   cliche: /(stop pakai cara lama|90 persen orang|jarang ada yang spill|padahal efeknya gila|bikin nagih parah|wajib tonton sampai habis|dijamin viral)/i,
   riskWords: /(jual\s*follower|beli\s*follower|suntik\s*follower|beli\s*like|judi|slot\s*gacor|pinjol|klik\s*link\s*di\s*bio|transfer\s*wa|nomor\s*wa)/i,
   sensory: /(renyah|seger|panas|lemot|sepi|rame|boncos|rugi|cuan|hemat|zonk|kemerlap|adem|kaget|fatal|ampuh|cepat|simpel|beda|nendang|lumer|gagal|laris)/i,
 
-  predict(text, rate = 1.1, info = null) {
+  predict(text, rate = 1.1, info = null, plat = "tiktok") {
     const clean = String(text || "").trim();
     const words = clean.split(/\s+/).filter(Boolean);
     const wc = words.length;
@@ -16,32 +15,27 @@ window.GS.VR = {
     const low = clean.toLowerCase();
     const first3 = words.slice(0, 3).join(" ").toLowerCase();
 
-    // 1. Kekuatan 3 kata pertama (Thumb-Stop)
     let openPts = 8;
     if (this.hookOpen.test(first3)) openPts += 9;
     if (this.weakOpen.test(low)) openPts -= 14;
     if (words[0] && words[0].length <= 8 && /[!?,]/.test(words.slice(0, 4).join(" "))) openPts += 3;
 
-    // 2. Ketegangan & Curiosity Loop (Hold Detik ke-2)
     let holdPts = 6;
     if (this.tension.test(low)) holdPts += 9;
     if (/[?!—]/.test(clean)) holdPts += 4;
     if (this.sensory.test(low)) holdPts += 5;
 
-    // 3. Spesifisitas & Bukti Konkret
     let specPts = 4;
     const nums = clean.match(/\d+/g) || [];
     if (nums.length && !/90\s*persen/i.test(low)) specPts += 7;
-    if (/\b(detik|menit|hari|ribu|juta|langkah|cara|trik|poin|hal)\b/i.test(low)) specPts += 4;
+    if (/\b(detik|menit|hari|ribu|juta|langkah|cara|trik|poin|hal|pola|celah)\b/i.test(low)) specPts += 4;
 
-    // 4. Pacing Golden Window (2.2 - 4.1 dtk optimal)
     let pacePts = 4;
     if (sec >= 2.2 && sec <= 4.0) pacePts = 16;
     else if ((sec >= 1.7 && sec < 2.2) || (sec > 4.0 && sec <= 4.5)) pacePts = 11;
     else if (sec > 4.5 && sec <= 5.2) pacePts = 5;
     else if (sec > 5.2) pacePts = -6;
 
-    // 5. Relevansi Topik
     let relPts = 6;
     if (info && window.GS.KB) {
       const kws = window.GS.KB.kw(info.subject);
@@ -49,24 +43,22 @@ window.GS.VR = {
       relPts = kws.length ? Math.min(11, 3 + Math.round((hit / Math.min(3, kws.length)) * 8)) : 7;
     }
 
-    // 6. Penalti Realitas (Klise + Risiko Limit/Shadowban)
+    // Sinkron langsung dengan Radar Safe-Word sesuai platform aktif
+    const optHits = window.GS.OPT?.scan ? window.GS.OPT.scan(clean, plat) : [];
+    const hasRisk = optHits.length > 0 || this.riskWords.test(low);
+
     let penalty = 0, flag = "";
     if (this.cliche.test(low)) { penalty += 12; flag = "Klise"; }
-    if (this.riskWords.test(low)) { penalty += 18; flag = "Rawan Limit"; }
+    if (hasRisk) { penalty += 18; flag = "Rawan Limit"; }
     if (this.weakOpen.test(low)) { flag = flag || "Intro Lemah"; }
 
-    const rawScore = 22 + openPts + holdPts + specPts + pacePts + relPts - penalty;
-    const score = Math.max(32, Math.min(92, rawScore));
-
-    // Kurva Retensi Realistis (Benchmark Short-Video Nyata)
-    const d1 = Math.max(42, Math.min(86, Math.round(48 + openPts * 1.65 - (flag === "Rawan Limit" ? 10 : 0) - (flag === "Klise" ? 5 : 0))));
-    const drop2 = Math.max(6, Math.round(16 - holdPts * 0.42 + (flag === "Klise" ? 4 : 0)));
-    const d2 = Math.max(32, Math.min(d1 - 5, d1 - drop2));
-    const drop3 = Math.max(5, Math.round(14 - pacePts * 0.45 + (sec > 4.4 ? 5 : 0) + (flag === "Rawan Limit" ? 6 : 0)));
-    const d3 = Math.max(22, Math.min(d2 - 4, d2 - drop3));
+    const score = Math.max(32, Math.min(92, 22 + openPts + holdPts + specPts + pacePts + relPts - penalty));
+    const d1 = Math.max(42, Math.min(86, Math.round(48 + openPts * 1.65 - (hasRisk ? 10 : 0) - (flag === "Klise" ? 5 : 0))));
+    const d2 = Math.max(32, Math.min(d1 - 5, d1 - Math.max(6, Math.round(16 - holdPts * 0.42 + (flag === "Klise" ? 4 : 0)))));
+    const d3 = Math.max(22, Math.min(d2 - 4, d2 - Math.max(5, Math.round(14 - pacePts * 0.45 + (sec > 4.4 ? 5 : 0) + (hasRisk ? 6 : 0)))));
 
     let cls = "ok", label = `~${sec} dtk • Tajam`;
-    if (flag === "Rawan Limit") { cls = "bad"; label = `~${sec} dtk • ⚠ Rawan Limit`; }
+    if (hasRisk) { cls = "bad"; label = `~${sec} dtk • ⚠ Rawan Limit`; }
     else if (sec > 4.9) { cls = "bad"; label = `~${sec} dtk • Pangkas!`; }
     else if (flag) { cls = "warn"; label = `~${sec} dtk • ⚠ ${flag}`; }
     else if (sec < 1.9) { cls = "warn"; label = `~${sec} dtk • Singkat`; }
@@ -105,7 +97,7 @@ window.GS.VR = {
     const s = info.subject;
     const vis = info.domain?.vis || "Mulai langsung di aksi inti + teks 3 kata kontras.";
     const pts = info.domain?.pts || [
-      `Tunjukkan inti paling kuat dari ${s} tepat di 2 detik pertama.`,
+      `Tunjukkan inti terkuat dari ${s} tepat di 2 detik pertama.`,
       "Gunakan obrolan langsung ke masalah nyata tanpa basa-basi.",
       "Tutup dengan pertanyaan terbuka untuk memicu komentar."
     ];
