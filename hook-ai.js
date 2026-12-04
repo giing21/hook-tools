@@ -1,5 +1,6 @@
 window.HOOK_AI = {
   PROXY_URL: "https://api-giing.vercel.app/api/chat",
+  _cache: new Map(),
 
   async fetchWithTimeout(url, opts = {}, ms = 16000) {
     const ctrl = new AbortController();
@@ -15,7 +16,7 @@ window.HOOK_AI = {
     try {
       const q = encodeURIComponent(query.split(/\s+/).slice(0, 4).join(" "));
       const url = `https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&srlimit=1&utf8=1&format=json&origin=*`;
-      const res = await this.fetchWithTimeout(url, {}, 2500);
+      const res = await this.fetchWithTimeout(url, {}, 2400);
       if (!res.ok) return "";
       const hit = (await res.json())?.query?.search?.[0];
       if (!hit) return "";
@@ -27,86 +28,104 @@ window.HOOK_AI = {
 
   buildPrompt(info, tone, webFact) {
     return [
-      "Kamu pakar copywriting hook viral TikTok/Reels/Shorts Indonesia.",
-      `Topik: "${info.raw}" | Subjek: "${info.subject}" | Masalah: "${info.problem}"`,
+      "Buat strategi & 5 hook viral 3 detik (14-22 kata, bahasa Indonesia natural siap ucap TTS, tanpa emoji berlebihan) untuk konten TikTok/Reels/Shorts.",
+      `Topik pengguna: "${info.raw}"`,
+      `Subjek inti: "${info.subject}" | Masalah utama: "${info.problem}"`,
       `Niche: ${info.niche} | Gaya bahasa: ${tone}`,
-      webFact ? `Konteks fakta web: ${webFact}` : "",
-      "Buat 5 hook psikologis 3 detik (14-22 kata, bahasa Indonesia natural siap ucap TTS, tanpa emoji berlebihan) dengan urutan wajib: 1. Kontradiksi, 2. Rahasia, 3. Kesalahan Fatal, 4. Bukti/Solusi Cepat, 5. Call-Out Personal.",
-      'Balas HANYA JSON murni tanpa teks tambahan: {"audience":"...","emotion":"...","angle":"...","hooks":[{"label":"...","text":"...","intonation":"...","visual":"...","script":"[HOOK]\\n...\\n[ISI]\\n...\\n[CTA]\\n..."}]}'
+      webFact ? `Konteks riset web: ${webFact}` : "",
+      "Urutan 5 pola WAJIB: 1. Kontradiksi, 2. Rahasia, 3. Kesalahan Fatal, 4. Bukti & Solusi Cepat, 5. Call-Out Personal.",
+      'Balas HANYA JSON murni: {"audience":"...","emotion":"...","angle":"...","hooks":[{"label":"...","text":"...","intonation":"...","visual":"...","script":"[HOOK 0-3 DTK]\\n...\\n\\n[ISI 3 POIN]\\n1. ...\\n2. ...\\n3. ...\\n\\n[CTA]\\n..."}]}'
     ].filter(Boolean).join("\n");
   },
 
-  extractJSON(rawText) {
-    const cleaned = String(rawText || "").replace(/```json|```/gi, "").trim();
-    const s = cleaned.indexOf("{");
-    const e = cleaned.lastIndexOf("}");
-    if (s === -1 || e === -1) throw new Error("Format JSON AI tidak valid");
-    const parsed = JSON.parse(cleaned.slice(s, e + 1));
-    if (!Array.isArray(parsed.hooks) || parsed.hooks.length < 3) {
-      throw new Error("Jumlah hook dari AI kurang");
-    }
-    return parsed;
-  },
-
-  async runProxyAI(prompt, cfg) {
+  async callParallelProxy(prompt, cfg) {
     const headers = { "Content-Type": "application/json" };
     if (cfg.aiKey && cfg.aiKey.trim().startsWith("sk-")) {
       headers.Authorization = "Bearer " + cfg.aiKey.trim();
     }
-
     const res = await this.fetchWithTimeout(this.PROXY_URL, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        jsonMode: true,
-        messages: [
-          { role: "system", content: "Jawab hanya JSON valid berbahasa Indonesia." },
-          { role: "user", content: prompt }
-        ]
-      })
+      body: JSON.stringify({ prompt })
     }, 18000);
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Proxy HTTP " + res.status);
-    return {
-      provider: data.provider || "API Giing AI",
-      parsed: this.extractJSON(data.content)
-    };
+    if (!res.ok || !data?.data?.hooks?.length) {
+      throw new Error(data.error || "Proxy HTTP " + res.status);
+    }
+    return data;
   },
 
   async generate(rawTopic, niche, tone, cfg) {
     const DB = window.HOOK_DB;
-    const info = DB.analyzeTopic(rawTopic, niche);
-    const webFact = cfg.useWeb ? await this.searchWebKnowledge(info.subject) : "";
-
-    if (cfg.aiProvider !== "local") {
-      try {
-        const prompt = this.buildPrompt(info, tone, webFact);
-        const { provider, parsed } = await this.runProxyAI(prompt, cfg);
-        return {
-          engine: `${provider}${webFact ? " + Riset Web" : ""}`,
-          info: {
-            ...info,
-            audience: parsed.audience || info.audience,
-            emotion: parsed.emotion || info.emotion,
-            angle: parsed.angle || "Sudut pandang pembeda 3 detik"
-          },
-          webFact,
-          hooks: parsed.hooks.slice(0, 5).map((h, idx) => ({
-            label: h.label || `Hook Psikologis #${idx + 1}`,
-            text: String(h.text || "").trim(),
-            intonation: h.intonation || "Tekankan kalimat pertama dengan nada tegas.",
-            visual: h.visual || DB.visuals[info.niche] || DB.visuals.umum,
-            script: h.script || `Hook: ${h.text}`
-          }))
-        };
-      } catch (err) {
-        console.warn("Proxy AI fallback ke lokal:", err.message);
-      }
+    const cacheKey = [rawTopic.toLowerCase(), niche, tone, cfg.aiProvider, !!cfg.useWeb].join("|");
+    if (this._cache.has(cacheKey)) {
+      return { ...this._cache.get(cacheKey), fromCache: true };
     }
 
+    const info = DB.analyzeTopic(rawTopic, niche);
+    const localBackup = DB.buildLocalPack(info, tone, "");
+
+    // Jalankan riset web & AI proxy secara paralel bila bukan mode lokal
+    const webPromise = cfg.useWeb ? this.searchWebKnowledge(info.subject) : Promise.resolve("");
+
+    let aiResult = null;
+    let aiNote = "";
+
+    if (cfg.aiProvider !== "local") {
+      // Ambil riset web dulu maksimal 2,4 detik agar masuk ke konteks AI
+      const webFact = await webPromise;
+      try {
+        const prompt = this.buildPrompt(info, tone, webFact);
+        aiResult = await this.callParallelProxy(prompt, cfg);
+      } catch (err) {
+        aiNote = err.message;
+      }
+
+      if (aiResult && aiResult.data) {
+        const d = aiResult.data;
+        // Pastikan selalu 5 hook utuh (jika AI kurang dari 5, lengkapi otomatis dari lokal)
+        const finalHooks = [];
+        for (let i = 0; i < 5; i++) {
+          const h = d.hooks[i] || localBackup[i];
+          finalHooks.push({
+            label: h.label || localBackup[i].label,
+            text: String(h.text || localBackup[i].text).trim(),
+            intonation: h.intonation || localBackup[i].intonation,
+            visual: h.visual || localBackup[i].visual,
+            script: h.script || localBackup[i].script,
+            by: h.by || (aiResult.providers?.[0] || "AI")
+          });
+        }
+
+        const out = {
+          engine: `${aiResult.mode}: ${(aiResult.providers || ["AI"]).join(" + ")}${webFact ? " + Riset Web" : ""}`,
+          info: {
+            ...info,
+            audience: d.audience || info.audience,
+            emotion: d.emotion || info.emotion,
+            angle: d.angle || `Pembeda langsung untuk atasi ${info.problem}`
+          },
+          webFact,
+          hooks: finalHooks
+        };
+        this._cache.set(cacheKey, out);
+        return out;
+      }
+
+      // Fallback cerdas jika server Vercel belum aktif / limit — TETAP tampil 5 hook lengkap!
+      const localWithWeb = DB.buildLocalPack(info, tone, webFact);
+      return {
+        engine: `Penalaran Lokal Cerdas${webFact ? " + Riset Web" : ""} (Info server: ${aiNote || "offline"})`,
+        info: { ...info, angle: `Pembeda langsung untuk atasi ${info.problem}` },
+        webFact,
+        hooks: localWithWeb
+      };
+    }
+
+    const webFact = await webPromise;
     return {
-      engine: "Penalaran Semantik Lokal (0 ms • Fallback)",
+      engine: `Mode Cepat Lokal (0 ms)${webFact ? " + Riset Web" : ""}`,
       info: { ...info, angle: `Pembeda langsung untuk atasi ${info.problem}` },
       webFact,
       hooks: DB.buildLocalPack(info, tone, webFact)
