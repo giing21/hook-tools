@@ -11,18 +11,30 @@ window.GS.ENG = {
   injectCSS() {
     if (document.getElementById("hkEngCss")) return;
     const s = document.createElement("style"); s.id = "hkEngCss";
-    s.textContent = ".hk-beat-wrap{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}.hk-beat-lbl{display:block;font-size:.74rem;font-weight:600;color:#cbd5e1;margin-bottom:6px}.hk-beat-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.hk-beat-btn{flex:1 1 auto;padding:6px 8px;font-size:.73rem;font-weight:600;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#1a2338;color:#94a3b8;cursor:pointer}.hk-beat-btn.active{background:rgba(34,211,238,.16);border-color:#22d3ee;color:#67e8f9}.hk-pin-box{background:#11192c;border:1px solid rgba(168,85,247,.38);border-radius:14px;padding:12px;margin-bottom:12px}.hk-pin-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.hk-pin-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.hk-pin-tab{padding:5px 10px;font-size:.72rem;font-weight:600;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#1a2338;color:#94a3b8;cursor:pointer}.hk-pin-tab.active{background:rgba(168,85,247,.24);border-color:#c084fc;color:#f3e8ff}.hk-pin-ed{width:100%;min-height:56px;resize:vertical;background:#0b1220;color:#f1f5f9;border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:9px;font-size:.84rem;font-family:inherit;margin-bottom:8px}.hk-pin-acts{display:flex;gap:6px;flex-wrap:wrap}";
+    s.textContent =
+      ".hk-beat-wrap{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1)}" +
+      ".hk-beat-lbl{display:block;font-size:.74rem;font-weight:600;color:#cbd5e1;margin-bottom:6px}" +
+      ".hk-beat-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}" +
+      ".hk-beat-btn{flex:1 1 auto;padding:6px 8px;font-size:.73rem;font-weight:600;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#1a2338;color:#94a3b8;cursor:pointer}" +
+      ".hk-beat-btn.active{background:rgba(34,211,238,.16);border-color:#22d3ee;color:#67e8f9}" +
+      ".hk-pin-box{background:#11192c;border:1px solid rgba(168,85,247,.38);border-radius:14px;padding:12px;margin-bottom:12px}" +
+      ".hk-pin-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}" +
+      ".hk-pin-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}" +
+      ".hk-pin-tab{padding:5px 10px;font-size:.72rem;font-weight:600;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#1a2338;color:#94a3b8;cursor:pointer}" +
+      ".hk-pin-tab.active{background:rgba(168,85,247,.24);border-color:#c084fc;color:#f3e8ff}" +
+      ".hk-pin-ed{width:100%;min-height:56px;resize:vertical;background:#0b1220;color:#f1f5f9;border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:9px;font-size:.84rem;font-family:inherit;margin-bottom:8px}" +
+      ".hk-pin-acts{display:flex;gap:6px;flex-wrap:wrap}";
     document.head.appendChild(s);
   },
 
   mountBeatUI(current, onChange) {
     this.injectCSS();
-    const audioBox = document.getElementById("voiceMode")?.closest(".hk-box-sub");
-    if (!audioBox || document.getElementById("hkBeatWrap")) return;
+    const box = document.getElementById("voiceMode")?.closest(".hk-box-sub");
+    if (!box || document.getElementById("hkBeatWrap")) return;
     const w = document.createElement("div"); w.id = "hkBeatWrap"; w.className = "hk-beat-wrap";
     w.innerHTML = '<span class="hk-beat-lbl">🎙 Jeda Intonasi Audio (Beat Sync)</span><div class="hk-beat-row">' +
       Object.entries(this.presets).map(([k, v]) => `<button type="button" class="hk-beat-btn${current === k ? " active" : ""}" data-b="${k}">${v.name}</button>`).join("") + '</div>';
-    audioBox.appendChild(w);
+    box.appendChild(w);
     w.onclick = e => {
       const b = e.target.closest("[data-b]"); if (!b) return;
       w.querySelectorAll(".hk-beat-btn").forEach(x => x.classList.remove("active"));
@@ -52,26 +64,21 @@ window.GS.ENG = {
   },
 
   stop() {
-    this._runId++;
-    clearTimeout(this._timer);
-    clearTimeout(this._watch);
+    this._runId++; clearTimeout(this._timer); clearTimeout(this._watch);
     if ("speechSynthesis" in window) speechSynthesis.cancel();
   },
 
   speakRhythm(text, rate, voice, mode, onDone) {
     this.stop();
-    const id = this._runId;
-    const p = this.presets[mode] || this.presets.tegas;
-    const chunks = this.splitBeats(text);
+    const id = this._runId, p = this.presets[mode] || this.presets.tegas, chunks = this.splitBeats(text);
     if (!chunks.length) return onDone?.();
-
     const playAt = idx => {
       if (id !== this._runId) return;
       if (idx >= chunks.length) return onDone?.();
-      let settled = false;
+      let done = false;
       const next = () => {
-        if (settled || id !== this._runId) return;
-        settled = true; clearTimeout(this._watch);
+        if (done || id !== this._runId) return;
+        done = true; clearTimeout(this._watch);
         if (idx + 1 >= chunks.length) return onDone?.();
         this._timer = setTimeout(() => playAt(idx + 1), p.ms);
       };
@@ -80,41 +87,72 @@ window.GS.ENG = {
       u.rate = Math.max(0.75, Math.min(1.5, idx === 0 ? rate * p.r1 : rate));
       u.pitch = idx === 0 ? p.p1 : 1.0;
       u.onend = next;
-      u.onerror = () => { if (!settled && id === this._runId) { settled = true; clearTimeout(this._watch); onDone?.(); } };
-      // Watchdog anti-macet khusus Chrome Android
-      const estMs = Math.max(4500, Math.round((chunks[idx].split(" ").length * 1050) / u.rate));
-      this._watch = setTimeout(next, estMs);
+      u.onerror = () => { if (!done && id === this._runId) { done = true; clearTimeout(this._watch); onDone?.(); } };
+      this._watch = setTimeout(next, Math.max(4500, Math.round((chunks[idx].split(" ").length * 1050) / u.rate)));
       speechSynthesis.speak(u);
     };
     playAt(0);
   },
 
   buildComments(info, plat = "tiktok") {
-    let subj = String(info?.subject || "topik ini").trim();
+    let subj = String(info?.subject || "topik ini").replace(/\s*\([^)]*\)/g, "").trim();
     if (window.GS.OPT) subj = window.GS.OPT.sanitize(subj, plat).text;
-    const sLow = subj.charAt(0).toLowerCase() + subj.slice(1);
-    const isVlog = info?.vibe === "sensory_vlog";
+    const sKeep = subj || "event ini";
+    const sLow = sKeep.startsWith("#") ? sKeep : (sKeep.charAt(0).toLowerCase() + sKeep.slice(1));
+
+    if (info?.vibe === "event_hype") {
+      return {
+        qa: [
+          `Menurut kamu siapa yang paling kuat buat mendominasi ${sKeep} nanti? Tulis prediksi di bawah!`,
+          `Di antara semua kejutan ${sKeep}, bagian mana yang paling kamu tunggu-tunggu nih?`,
+          `Siap nonton langsung atau tim nobar bareng teman pas ${sKeep} mulai? Absen di komentar!`
+        ],
+        debate: [
+          `Jujur aja, di ${sKeep} kali ini kamu jagoin tim langganan juara atau tim kuda hitam?`,
+          `Rate tingkat hype kamu buat ${sKeep} dari 1 sampai 10—kira-kira bakal pecah rekor gak?`,
+          `Lebih bikin penasaran duel finalnya atau rilis item eksklusifnya di ${sKeep}? Spill pendapatmu!`
+        ],
+        part2: [
+          `Simpan postingan ini biar gak ketinggalan jadwal! Mau lanjut dibahas bocoran lengkap ${sKeep} di part 2?`,
+          `Tulis "GAS" di komentar kalau mau update jadwal tanding & highlight terbaru ${sKeep} tiap hari!`,
+          `Masih ada info penting lain soal ${sKeep} yang belum masuk video ini—mau dilanjut part 2 gak?`
+        ]
+      };
+    }
+
+    if (info?.vibe === "sensory_vlog") {
+      return {
+        qa: [
+          `Ada yang suka suasana ${sLow} kayak gini juga gak? Cerita dong di bawah!`,
+          `Menurut kamu momen paling seru dari ${sLow} di bagian mana? Tulis di komentar ya!`,
+          `Kalau lagi pengen ${sLow}, biasanya kamu paling suka di jam berapa nih?`
+        ],
+        debate: [
+          `Jujur, tim yang doyan ${sLow} rame-rame atau tim yang lebih suka santai sendirian?`,
+          `Menurut kalian ${sLow} kayak gini worth it dicoba atau biasa aja? Kasih rating 1–10!`,
+          `Kalau disuruh milih, mending ${sLow} sore hari atau malam hari nih?`
+        ],
+        part2: [
+          `Kalau komentar rame, part 2 bakal spill spot & detail rahasia ${sLow}. Mau dilanjut gak?`,
+          `Simpan dulu biar gak hilang—tulis "LANJUT" di bawah kalau mau rekomendasi ${sLow} lainnya!`,
+          `Masih ada momen seru lain dari ${sLow} yang belum muat di sini. Mau lanjut part 2?`
+        ]
+      };
+    }
+
     return {
-      qa: isVlog ? [
-        `Ada yang pernah ngerasain suasana ${sLow} kayak gini juga gak? Cerita dong di bawah!`,
-        `Menurut kamu momen paling seru dari ${sLow} di bagian mana? Tulis di komentar ya!`,
-        `Kalau lagi pengen ${sLow}, biasanya kamu paling suka di jam berapa nih?`
-      ] : [
+      qa: [
         `Di sini ada yang masih mentok soal ${sLow}? Tulis kendalanya di bawah, nanti dibantu jawab!`,
         `Dari langkah tadi soal ${sLow}, poin nomor berapa yang baru kamu tahu hari ini?`,
         `Kamu sudah pernah coba cara ini buat ${sLow} atau baru mau mulai? Jawab di komentar ya!`
       ],
-      debate: isVlog ? [
-        `Jujur, tim yang doyan ${sLow} rame-rame atau tim yang lebih suka santai sendirian?`,
-        `Menurut kalian ${sLow} kayak gini worth it dicoba atau biasa aja? Kasih rating 1–10!`,
-        `Kalau disuruh milih, mending ${sLow} sore hari atau malam hari nih?`
-      ] : [
+      debate: [
         `Jujur aja, kamu tim yang langsung praktik soal ${sLow} atau tim yang masih mikir-mikir dulu?`,
         `Setuju gak sama pola ${sLow} ini, atau kamu punya trik sendiri yang lebih ngefek? Spill di bawah!`,
         `Menurut kamu faktor paling ngaruh di ${sLow} itu konsistensi atau modal? Tulis pendapatmu!`
       ],
       part2: [
-        `Kalau komentar rame, part 2 bakal bahas detail lanjutan ${sLow} yang jarang dibongkar. Mau bahas bagian mana dulu?`,
+        `Kalau komentar rame, part 2 bakal bahas trik lanjutan ${sLow} yang jarang dibongkar. Mau bahas bagian mana dulu?`,
         `Simpan dulu video ini biar gak hilang—tulis "LANJUT" di bawah kalau mau panduan lengkap ${sLow}!`,
         `Masih ada 1 trik lanjutan soal ${sLow} yang belum muat di video ini. Mau dilanjut part 2 gak?`
       ]
