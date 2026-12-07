@@ -18,7 +18,61 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Gabung dan Minify 27 Modul
+
+      - name: Jalankan 10 Tes Otomatis Integritas & Relevansi
+        run: |
+          node -e '
+            const fs = require("fs");
+            const assert = require("assert");
+            const files = [
+              "v7-kb.js","m2-viral.js","m4-ui.js","m6-opt.js","v14-engage.js",
+              "v7-pro.js","v7-render.js","m5-audio.js","v6-ctx.js","v6-net.js",
+              "v8-loc.js","v8-pack.js","v8-vault.js","v8-rehook.js","v9-fix.js",
+              "v10-critical.js","v11-growth.js","v11-showcase.js","v12-extreme.js",
+              "v14-trends.js","v13-intent.js","v15-prompter.js","v16-calendar.js",
+              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js",
+              "v18-hashtag-pro.js","v19-master-fix.js","v6-app.js"
+            ];
+            const miss = files.filter(f => !fs.existsSync(f));
+            assert.strictEqual(miss.length, 0, "File hilang: " + miss.join(", "));
+
+            // Load fungsi tes langsung dari v19-master-fix.js & v16-calendar.js
+            global.window = { GS: {}, addEventListener: () => {} };
+            global.document = { readyState: "complete", querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, addEventListener: () => {} };
+            eval(fs.readFileSync("v16-calendar.js", "utf8"));
+            eval(fs.readFileSync("v19-master-fix.js", "utf8"));
+            const MF = global.window.GS.MFIX;
+            const CAL = global.window.GS.CAL;
+
+            const cases = [
+              ["1. HoK Coach Yi vs Bola U17", "Wanna know the details that made TTG champions in Grand Finals? Coach Yi live Dec 8 18:00 UTC+8 #HonorofKings #HoKEsports", "jepang u-17 vs perancis u-17", false],
+              ["2. Bola Jepang vs Prancis asli", "Analisis taktik pertahanan Jepang U-17 lawan Prancis U-17 tadi malam", "jepang u-17 vs perancis u-17", true],
+              ["3. Jualan Samsung vs Bola", "Review kamera Samsung A57 buat ngonten malam dan promo cashback", "persib vs persija hari ini", false],
+              ["4. Ikan Koki vs Ajax", "Cara atasi cacing jangkar akuarium ikan koki oranda 80cm", "ajax vs utrecht", false],
+              ["5. Patch HOK vs Tren HOK", "Bocoran patch baru Honor of Kings dan meta hero jungler season ini", "patch baru honor of kings", true],
+              ["6. Jualan Nasi Uduk vs Gempa", "Jualan nasi uduk pagi tapi sepi pembeli padahal murah", "gempa malang hari ini", false],
+              ["7. POV Motor Mogok vs MPL", "POV pulang kerja shift malam hujan deras motor mogok", "jadwal mpl id minggu ini", false],
+              ["8. HP Panas vs Seblak", "Kenapa HP Android cepat panas saat main game dan baterai boros", "resep seblak viral bandung", false]
+            ];
+            cases.forEach(([name, topic, tr, exp]) => {
+              assert.strictEqual(MF.isTrendOk(topic, tr), exp, "GAGAL " + name);
+              console.log("PASS", name);
+            });
+
+            // Tes 9: Pembersihan subjek bahasa Inggris pada Kalender H6/H7
+            const sub = CAL.pickSubject(cases[0][1], { hashtags: ["#HonorofKings", "#TTG"] }, { subject: "details that made TTG champions" }, x => x);
+            assert.ok(!/details that made/i.test(sub) && sub.length >= 3, "GAGAL Tes 9 Subjek Inggris: " + sub);
+            console.log("PASS 9. Subjek Kalender bersih ->", sub);
+
+            // Tes 10: Deteksi 4 Platform kunci
+            assert.strictEqual(MF.detectPlatKey("TikTok FYP"), "tiktok");
+            assert.strictEqual(MF.detectPlatKey("IG Reels"), "reels");
+            assert.strictEqual(MF.detectPlatKey("YT Shorts"), "shorts");
+            assert.strictEqual(MF.detectPlatKey("Shopee Video"), "shopee");
+            console.log("PASS 10. Deteksi 4 Platform + 29 modul lengkap!");
+          '
+
+      - name: Gabung dan Minify 29 Modul
         run: |
           node -e '
             const fs = require("fs");
@@ -28,11 +82,9 @@ jobs:
               "v8-loc.js","v8-pack.js","v8-vault.js","v8-rehook.js","v9-fix.js",
               "v10-critical.js","v11-growth.js","v11-showcase.js","v12-extreme.js",
               "v14-trends.js","v13-intent.js","v15-prompter.js","v16-calendar.js",
-              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js","v18-hashtag-pro.js","v6-app.js"
-
+              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js",
+              "v18-hashtag-pro.js","v19-master-fix.js","v6-app.js"
             ];
-            const miss = files.filter(f => !fs.existsSync(f));
-            if (miss.length) { console.error("Hilang:", miss.join(", ")); process.exit(1); }
             fs.mkdirSync("dist", { recursive: true });
             const merged = files.map(f => "{\n/* " + f + " */\n" + fs.readFileSync(f, "utf8") + "\n}").join("\n");
             fs.writeFileSync("dist/app.raw.js", merged);
@@ -40,11 +92,11 @@ jobs:
           npx --yes esbuild dist/app.raw.js --minify --target=es2020 --outfile=dist/app.min.js
           rm -f dist/app.raw.js
           ls -lh dist/app.min.js
+
       - name: Commit dist/app.min.js
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dist/app.min.js
-          git diff --cached --quiet || git commit -m "build: update dist/app.min.js"
+          git diff --cached --quiet || git commit -m "build: update dist/app.min.js (v18.3 tested)"
           git push
-          
