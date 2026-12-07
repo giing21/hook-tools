@@ -32,6 +32,23 @@ window.GS.CAL = {
     return `${h}, ${d.getDate()} ${b}`;
   },
 
+  pickSubject(raw, res, info, clean) {
+    const engRe = /\b(wanna|know|details|that|made|catch|lesson|breaks|down|they|did|the|with|into|check\s+out|how\s+they)\b/i;
+    const cand = clean(String(info?.subject || "").replace(/\s*\([^)]*\)/g, "").trim());
+    if (cand && cand.length >= 3 && cand.length <= 36 && !engRe.test(cand)) return cand;
+
+    const tags = Array.isArray(res?.hashtags) ? res.hashtags.map(t => String(t || "").replace(/^#/, "")).filter(t => t.length >= 3 && !/^(fyp|viral|20\d\d|esportslife|gamingtips)$/i.test(t)) : [];
+    const caps = String(raw || "").match(/\b(Coach\s+[A-Z][a-z]+|[A-Z]{2,6}|Honor of Kings|Mobile Legends|Samsung\s+\w+)\b/g) || [];
+    const ents = Array.from(new Set([...caps, ...tags.slice(0, 2)])).slice(0, 2);
+    if (ents.length) return ents.join(" • ").slice(0, 38);
+
+    const sum = String(res?.intent_summary || "")
+      .replace(/^(fokus|tujuan|mendorong\s+engagement\s+melalui|membahas|diskusi)\s*:?\s*/i, "")
+      .split(/[.,;]/)[0].trim();
+    if (sum && !engRe.test(sum)) return sum.split(/\s+/).slice(0, 5).join(" ").slice(0, 38);
+    return "topik utama ini";
+  },
+
   loadDone(k) {
     try {
       const d = JSON.parse(localStorage.getItem(this.KEY) || "null");
@@ -46,22 +63,23 @@ window.GS.CAL = {
   buildPlan(res, hooks) {
     const GS = window.GS;
     const raw = document.querySelector(".hk-panel textarea")?.value?.trim() || res?.intent_summary || hooks?.[0]?.text || "Topik Konten";
-    const plat = document.querySelector("[data-plat].active")?.dataset?.plat || "tiktok";
-    const info = GS.KB?.analyze ? GS.KB.analyze(raw, "umum", plat) : { subject: raw.slice(0, 44), vibe: "solusi" };
+    const plat = GS._plat || document.querySelector("[data-plat].active")?.dataset?.plat || "tiktok";
+    const info = GS.KB?.analyze ? GS.KB.analyze(raw, "umum", plat) : { subject: "", vibe: "solusi" };
     const goal = GS.INT?.absorb ? GS.INT.absorb(raw, plat) : { id: "edukasi_otoritas" };
     const clean = txt => (GS.OPT?.sanitize ? GS.OPT.sanitize(txt, plat).text : txt);
 
-    const subj = clean(String(info?.subject || raw.slice(0, 42)).replace(/\s*\([^)]*\)/g, "").trim()) || "topik ini";
-    const sl = subj.startsWith("#") ? subj : subj[0].toLowerCase() + subj.slice(1);
+    const subj = this.pickSubject(raw, res, info, clean);
+    const sl = /^[A-Z]{2,}|^#/.test(subj) ? subj : subj[0].toLowerCase() + subj.slice(1);
     const tags = Array.isArray(res?.hashtags) ? res.hashtags.slice(0, 6).join(" ") : "";
 
     const hAt = i => document.getElementById("ed-" + i)?.value?.trim() || hooks?.[i]?.text || hooks?.[0]?.text || `Hal penting soal ${sl} yang jarang disadari.`;
     const sAt = i => String(hooks?.[i]?.script || "").trim();
     const vAt = i => String(hooks?.[i]?.visual || "Close-up 2 detik awal + teks besar di tengah layar.").trim();
 
-    const isEv = info?.vibe === "event_hype", isVg = info?.vibe === "sensory_vlog";
+    const isEv = info?.vibe === "event_hype" || /\b(hok|esports?|ttg|grand\s*final|coach)\b/i.test(raw);
+    const isVg = info?.vibe === "sensory_vlog";
     const h6 = clean(isEv
-      ? `Banyak yang tanya soal ${subj} di komentar—ini jawaban cepat yang wajib tahu!`
+      ? `Banyak yang tanya detail ${subj} di komentar—ini jawaban cepat yang wajib tahu!`
       : isVg
       ? `Banyak yang penasaran detail ${sl} kemarin, ini versi dekatnya!`
       : `Jawab pertanyaan terbanyak soal ${sl}: ternyata langkah ini yang paling sering terlewat!`);
@@ -71,7 +89,7 @@ window.GS.CAL = {
       : goal.id === "viral_debat" ? "Menurutmu poin mana paling tepat? Tulis pendapatmu di bawah!"
       : "Simpan video ini biar gampang dibuka lagi kapan saja!";
     const h7 = clean(isEv
-      ? `Rekap lengkap ${subj}: 3 momen dan jadwal penting yang jangan sampai terlewat!`
+      ? `Rekap lengkap ${subj}: 3 poin penting dan jadwal yang jangan sampai terlewat!`
       : isVg
       ? `Kalau harus pilih 1 momen terbaik dari ${sl}, ini rangkuman lengkapnya!`
       : `Rangkuman 3 poin paling ngaruh soal ${sl}—simpan video ini sebelum lupa!`);
@@ -249,4 +267,3 @@ window.GS.CAL = {
   }
 })();
 // === AKHIR FILE ===
-    
