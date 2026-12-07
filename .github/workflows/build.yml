@@ -1,0 +1,49 @@
+name: Build Minified Bundle
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "dist/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Gabung dan Minify 27 Modul
+        run: |
+          node -e '
+            const fs = require("fs");
+            const files = [
+              "v7-kb.js","m2-viral.js","m4-ui.js","m6-opt.js","v14-engage.js",
+              "v7-pro.js","v7-render.js","m5-audio.js","v6-ctx.js","v6-net.js",
+              "v8-loc.js","v8-pack.js","v8-vault.js","v8-rehook.js","v9-fix.js",
+              "v10-critical.js","v11-growth.js","v11-showcase.js","v12-extreme.js",
+              "v14-trends.js","v13-intent.js","v15-prompter.js","v16-calendar.js",
+              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js","v6-app.js"
+            ];
+            const miss = files.filter(f => !fs.existsSync(f));
+            if (miss.length) { console.error("Hilang:", miss.join(", ")); process.exit(1); }
+            fs.mkdirSync("dist", { recursive: true });
+            const merged = files.map(f => "{\n/* " + f + " */\n" + fs.readFileSync(f, "utf8") + "\n}").join("\n");
+            fs.writeFileSync("dist/app.raw.js", merged);
+          '
+          npx --yes esbuild dist/app.raw.js --minify --target=es2020 --outfile=dist/app.min.js
+          rm -f dist/app.raw.js
+          ls -lh dist/app.min.js
+      - name: Commit dist/app.min.js
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/app.min.js
+          git diff --cached --quiet || git commit -m "build: update dist/app.min.js"
+          git push
+          
