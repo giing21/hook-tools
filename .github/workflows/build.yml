@@ -28,7 +28,8 @@ jobs:
               "v8-loc.js","v8-pack.js","v8-vault.js","v8-rehook.js","v9-fix.js",
               "v10-critical.js","v11-growth.js","v11-showcase.js","v12-extreme.js",
               "v14-trends.js","v13-intent.js","v15-prompter.js","v16-calendar.js",
-              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js","v6-app.js"
+              "v17-vault-ab.js","v17-cover916.js","v17-prod-kit.js","v18-hashtag-pro.js","v6-app.js"
+
             ];
             const miss = files.filter(f => !fs.existsSync(f));
             if (miss.length) { console.error("Hilang:", miss.join(", ")); process.exit(1); }
